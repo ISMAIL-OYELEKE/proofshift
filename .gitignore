@@ -52,3 +52,5 @@ amplify.local.json
 
 # editor agent settings
 .kiro/
+
+/amplify.local.json
