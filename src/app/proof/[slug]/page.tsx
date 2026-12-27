@@ -1,0 +1,193 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { CopyLinkButton } from "@/components/copy-link-button";
+import { Badge, Card, Logo, ScoreBadge } from "@/components/ui";
+import { getPublishedProof } from "@/lib/server/data";
+import { formatCode, verificationCode } from "@/lib/server/proof";
+import type { ProofSnapshot } from "@/lib/schemas";
+
+async function load(slug: string) {
+  const proof = await getPublishedProof(slug);
+  if (!proof) return null;
+  const snapshot = proof.snapshot as ProofSnapshot;
+  return { proof, snapshot, intact: verificationCode(snapshot) === proof.verification_code };
+}
+
+export async function generateMetadata({ params }: PageProps<"/proof/[slug]">): Promise<Metadata> {
+  const data = await load((await params).slug);
+  if (!data) return { title: "Proof not found" };
+  const { snapshot } = data;
+  const title = `${snapshot.candidateName}: ${snapshot.role.jobTitle} proof of work`;
+  const description = `${snapshot.finalReview.rating} rating across a 5-day simulated first week. Average score ${snapshot.averageScore}/100.`;
+  return { title, description, openGraph: { title, description } };
+}
+
+export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) {
+  const { slug } = await params;
+  const data = await load(slug);
+  if (!data) notFound();
+  const { proof, snapshot: s, intact } = data;
+  const fr = s.finalReview;
+
+  const dayAverages = s.days.map((d) => {
+    const scores = d.tasks.map((t) => t.score).filter((n): n is number => n != null);
+    return { day: d.day, avg: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null };
+  });
+  const firstAvg = dayAverages.find((d) => d.avg != null)?.avg ?? null;
+  const lastAvg = [...dayAverages].reverse().find((d) => d.avg != null)?.avg ?? null;
+  const issued = new Date(s.issuedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+  return (
+    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10">
+      <div className="flex items-center justify-between gap-4">
+        <Link href="/">
+          <Logo />
+        </Link>
+        <CopyLinkButton />
+      </div>
+
+      <Card className="mt-6">
+        <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">Proof of work · simulated first week</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight">{s.candidateName}</h1>
+        <p className="mt-1 text-lg text-slate-700">
+          {s.role.jobTitle} · {s.role.companyName}
+          {s.role.companyIsFictional ? " (simulated company)" : ""}
+        </p>
+        <p className="text-sm text-slate-500">
+          {s.role.industry} · {s.role.location} · {s.seniority} level · completed {issued}
+        </p>
+
+        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-slate-50 p-4">
+            <p className="text-xs font-medium text-slate-500">Overall rating</p>
+            <p className="mt-1 text-xl font-bold">{fr.rating}</p>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-4">
+            <p className="text-xs font-medium text-slate-500">Average task score</p>
+            <p className="mt-1 text-xl font-bold">{s.averageScore}/100</p>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-4">
+            <p className="text-xs font-medium text-slate-500">Growth, Day 1 to Day 5</p>
+            <p className="mt-1 text-xl font-bold">
+              {firstAvg != null && lastAvg != null ? (
+                <>
+                  {firstAvg} → {lastAvg}{" "}
+                  <span className={lastAvg >= firstAvg ? "text-brand-700" : "text-rose-600"}>
+                    ({lastAvg >= firstAvg ? "+" : ""}
+                    {lastAvg - firstAvg})
+                  </span>
+                </>
+              ) : (
+                "n/a"
+              )}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm">
+          {intact ? <Badge tone="green">Verified</Badge> : <Badge tone="red">Record changed</Badge>}
+          <span className="text-slate-600">
+            Verification code <span className="font-mono font-semibold text-ink">{formatCode(proof.verification_code)}</span>
+          </span>
+          <span className="text-slate-500">
+            {intact ? "· Issued by ProofShift and unchanged since." : "· This record no longer matches what ProofShift issued."}
+          </span>
+        </div>
+      </Card>
+
+      <Card className="mt-6">
+        <h2 className="text-lg font-semibold">Manager&apos;s review</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          {s.role.managerName}, {s.role.managerTitle} (AI manager persona)
+        </p>
+        <p className="mt-4 text-slate-700">{fr.summary}</p>
+        <blockquote className="mt-4 border-l-4 border-brand-500 pl-4 text-slate-700 italic">{fr.reference}</blockquote>
+        <div className="mt-6 grid gap-6 sm:grid-cols-2">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">Strengths</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+              {fr.strengths.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Growth areas</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+              {fr.growthAreas.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </Card>
+
+      <Card className="mt-6">
+        <h2 className="text-lg font-semibold">Skills demonstrated</h2>
+        <ul className="mt-4 space-y-4">
+          {fr.skillLevels.map((k) => (
+            <li key={k.skill}>
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-medium">{k.skill}</span>
+                <span className="text-slate-500">{k.level}/5</span>
+              </div>
+              <div className="mt-1 h-2 rounded-full bg-slate-100">
+                <div className="h-2 rounded-full bg-brand-500" style={{ width: `${(k.level / 5) * 100}%` }} />
+              </div>
+              <p className="mt-1 text-xs text-slate-500">{k.evidence}</p>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Card className="mt-6">
+        <h2 className="text-lg font-semibold">The work</h2>
+        <p className="mt-1 text-sm text-slate-500">Every task from the week, with the candidate&apos;s own submission.</p>
+        <div className="mt-4 space-y-6">
+          {s.days.map((d) => (
+            <div key={d.day}>
+              <p className="text-sm font-semibold">
+                Day {d.day} · <span className="font-normal text-slate-600">{d.focus}</span>
+              </p>
+              <ul className="mt-2 space-y-2">
+                {d.tasks.map((t) => (
+                  <li key={t.title}>
+                    <details className="group rounded-xl ring-1 ring-slate-200">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3">
+                        <span className="text-sm font-medium">{t.title}</span>
+                        <ScoreBadge score={t.score} />
+                      </summary>
+                      <div className="border-t border-slate-200 p-3">
+                        <p className="text-xs text-slate-500">Brief: {t.deliverable}</p>
+                        <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm text-slate-700">{t.submission}</pre>
+                      </div>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="mt-6">
+        <h2 className="text-lg font-semibold">Next steps</h2>
+        <ul className="mt-3 space-y-2 text-sm text-slate-700">
+          {fr.nextSteps.map((n) => (
+            <li key={n.step}>
+              <span className="font-medium">{n.step}</span> <span className="text-slate-500">· {n.resource}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <p className="mt-8 text-center text-xs text-slate-500">
+        ProofShift simulates a realistic first week from a real job ad. Tasks and reviews are AI-generated; the submissions are the candidate&apos;s own work.{" "}
+        <Link href="/" className="font-medium text-brand-700">
+          Try it yourself
+        </Link>
+      </p>
+    </main>
+  );
+}

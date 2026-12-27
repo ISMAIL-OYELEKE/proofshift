@@ -1,0 +1,123 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { MessageRow, SubmissionRow, TaskRow } from "@/lib/server/data";
+import { Badge, Button, Card, ScoreBadge, Spinner } from "../ui";
+import { ManagerChat } from "./manager-chat";
+import { ReviewView } from "./review-view";
+
+const MAX_ATTEMPTS = 2;
+
+export function TaskPanel({
+  task,
+  managerName,
+  closed,
+  submissions,
+  messages,
+}: {
+  task: TaskRow;
+  managerName: string;
+  closed: boolean;
+  submissions: SubmissionRow[];
+  messages: MessageRow[];
+}) {
+  const router = useRouter();
+  const latest = submissions.at(-1);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const canSubmit = !closed && submissions.length < MAX_ATTEMPTS;
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}/submit`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ content: draft }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? "Something went wrong.");
+      setDraft("");
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h2 className="text-xl font-bold tracking-tight">{task.title}</h2>
+          <div className="flex gap-2">
+            {latest ? <ScoreBadge score={latest.score} /> : <Badge>~{task.estimated_minutes} min</Badge>}
+          </div>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {task.skills.map((s) => (
+            <Badge key={s} tone="green">
+              {s}
+            </Badge>
+          ))}
+        </div>
+        <p className="mt-4 whitespace-pre-line text-sm leading-6 text-slate-700">{task.scenario}</p>
+        <div className="mt-4 rounded-xl bg-slate-50 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">What to hand in</p>
+          <p className="mt-1 text-sm">{task.deliverable}</p>
+          <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">A strong answer</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-slate-700">
+            {task.rubric.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </div>
+      </Card>
+
+      {submissions.map((s) => (
+        <Card key={s.id}>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold">{s.attempt === 1 ? "Your submission" : `Revision ${s.attempt - 1}`}</p>
+            <ScoreBadge score={s.score} />
+          </div>
+          <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm text-slate-700">{s.content}</pre>
+          {s.review && <ReviewView review={s.review} managerName={managerName} />}
+        </Card>
+      ))}
+
+      {canSubmit && (
+        <Card>
+          <label htmlFor={`draft-${task.id}`} className="text-sm font-semibold">
+            {latest ? "Revise and resubmit (one revision allowed)" : "Your work"}
+          </label>
+          <textarea
+            id={`draft-${task.id}`}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={10}
+            placeholder={latest ? "Use the feedback above to improve your answer…" : "Write your answer here…"}
+            className="mt-2 w-full rounded-lg border border-slate-300 p-3 font-mono text-sm focus:border-brand-600 focus:outline-none"
+          />
+          {error && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <span className="text-xs text-slate-500">{draft.length.toLocaleString()} characters</span>
+            <Button onClick={submit} disabled={busy || draft.trim().length < 20}>
+              {busy ? (
+                <>
+                  <Spinner /> {managerName.split(" ")[0]} is reviewing…
+                </>
+              ) : (
+                "Submit for review"
+              )}
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      <ManagerChat taskId={task.id} managerName={managerName} initial={messages} disabled={closed} />
+    </div>
+  );
+}

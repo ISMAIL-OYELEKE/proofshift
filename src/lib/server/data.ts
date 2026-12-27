@@ -1,0 +1,163 @@
+import "server-only";
+import { db } from "./db";
+import type { DayPlan, FinalReview, Review, Role, Seniority } from "@/lib/schemas";
+
+export type SimulationRow = {
+  id: string;
+  owner_id: string;
+  job_ad: string;
+  seniority: Seniority;
+  role: Role;
+  status: "active" | "completed";
+  current_day: number;
+  final_review: FinalReview | null;
+  created_at: string;
+};
+export type DayRow = { id: string; simulation_id: string; day_number: number; focus: string; manager_brief: string; created_at: string };
+export type TaskRow = {
+  id: string;
+  simulation_id: string;
+  day_id: string;
+  position: number;
+  title: string;
+  scenario: string;
+  deliverable: string;
+  skills: string[];
+  rubric: string[];
+  estimated_minutes: number;
+  status: "open" | "reviewed";
+};
+export type SubmissionRow = { id: string; task_id: string; attempt: number; content: string; review: Review | null; score: number | null; created_at: string };
+export type MessageRow = { id: string; task_id: string | null; sender: "user" | "manager"; content: string; created_at: string };
+export type ProofRow = { id: string; simulation_id: string; slug: string; verification_code: string; snapshot: unknown; published: boolean; created_at: string };
+
+function check<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {
+  if (res.error) throw new Error(`${what}: ${res.error.message}`);
+  return res.data as T;
+}
+
+export async function getSimulation(userId: string, id: string) {
+  const res = await db().from("simulations").select("*").eq("id", id).eq("owner_id", userId).maybeSingle();
+  return check(res, "load simulation") as SimulationRow | null;
+}
+
+export async function listSimulations(userId: string) {
+  const res = await db()
+    .from("simulations")
+    .select("id, role, seniority, status, current_day, created_at")
+    .eq("owner_id", userId)
+    .order("created_at", { ascending: false });
+  return check(res, "list simulations") as Pick<SimulationRow, "id" | "role" | "seniority" | "status" | "current_day" | "created_at">[];
+}
+
+export async function getBundle(userId: string, simulationId: string) {
+  const sim = await getSimulation(userId, simulationId);
+  if (!sim) return null;
+  const [days, tasks, submissions, messages, proof] = await Promise.all([
+    db().from("days").select("*").eq("simulation_id", sim.id).eq("owner_id", userId).order("day_number"),
+    db().from("tasks").select("*").eq("simulation_id", sim.id).eq("owner_id", userId).order("position"),
+    db().from("submissions").select("*").eq("simulation_id", sim.id).eq("owner_id", userId).order("attempt"),
+    db().from("messages").select("*").eq("simulation_id", sim.id).eq("owner_id", userId).order("created_at"),
+    db().from("proofs").select("slug, verification_code, created_at").eq("simulation_id", sim.id).eq("owner_id", userId).maybeSingle(),
+  ]);
+  return {
+    sim,
+    days: check(days, "load days") as DayRow[],
+    tasks: check(tasks, "load tasks") as TaskRow[],
+    submissions: check(submissions, "load submissions") as SubmissionRow[],
+    messages: check(messages, "load messages") as MessageRow[],
+    proof: check(proof, "load proof") as Pick<ProofRow, "slug" | "verification_code" | "created_at"> | null,
+  };
+}
+export type Bundle = NonNullable<Awaited<ReturnType<typeof getBundle>>>;
+
+export async function countSimulationsSince(userId: string, since: Date) {
+  const res = await db()
+    .from("simulations")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", userId)
+    .gte("created_at", since.toISOString());
+  if (res.error) throw new Error(`count simulations: ${res.error.message}`);
+  return res.count ?? 0;
+}
+
+export async function insertSimulation(userId: string, jobAd: string, seniority: Seniority, role: Role) {
+  const res = await db().from("simulations").insert({ owner_id: userId, job_ad: jobAd, seniority, role }).select("id").single();
+  return (check(res, "save simulation") as { id: string }).id;
+}
+
+export async function insertDay(userId: string, sim: SimulationRow, dayNumber: number, plan: DayPlan) {
+  const dayRes = await db()
+    .from("days")
+    .insert({ owner_id: userId, simulation_id: sim.id, day_number: dayNumber, focus: plan.focus, manager_brief: plan.managerBrief })
+    .select("id")
+    .single();
+  const day = check(dayRes, "save day") as { id: string };
+  const rows = plan.tasks.map((t, i) => ({
+    owner_id: userId,
+    simulation_id: sim.id,
+    day_id: day.id,
+    position: dayNumber * 10 + i,
+    title: t.title,
+    scenario: t.scenario,
+    deliverable: t.deliverable,
+    skills: t.skills,
+    rubric: t.rubric,
+    estimated_minutes: t.estimatedMinutes,
+  }));
+  check(await db().from("tasks").insert(rows).select("id"), "save tasks");
+  check(await db().from("simulations").update({ current_day: dayNumber }).eq("id", sim.id).eq("owner_id", userId).select("id"), "advance day");
+  return day.id;
+}
+
+export async function getTask(userId: string, taskId: string) {
+  const res = await db().from("tasks").select("*").eq("id", taskId).eq("owner_id", userId).maybeSingle();
+  return check(res, "load task") as TaskRow | null;
+}
+
+export async function listSubmissions(userId: string, taskId: string) {
+  const res = await db().from("submissions").select("*").eq("task_id", taskId).eq("owner_id", userId).order("attempt");
+  return check(res, "load submissions") as SubmissionRow[];
+}
+
+export async function saveSubmission(userId: string, task: TaskRow, attempt: number, content: string, review: Review) {
+  const res = await db()
+    .from("submissions")
+    .insert({ owner_id: userId, simulation_id: task.simulation_id, task_id: task.id, attempt, content, review, score: review.score })
+    .select("*")
+    .single();
+  const row = check(res, "save submission") as SubmissionRow;
+  check(await db().from("tasks").update({ status: "reviewed" }).eq("id", task.id).eq("owner_id", userId).select("id"), "update task");
+  return row;
+}
+
+export async function listMessages(userId: string, taskId: string) {
+  const res = await db().from("messages").select("*").eq("task_id", taskId).eq("owner_id", userId).order("created_at");
+  return check(res, "load messages") as MessageRow[];
+}
+
+export async function saveMessage(userId: string, simulationId: string, taskId: string, sender: "user" | "manager", content: string) {
+  check(
+    await db().from("messages").insert({ owner_id: userId, simulation_id: simulationId, task_id: taskId, sender, content }).select("id"),
+    "save message",
+  );
+}
+
+export async function completeSimulation(userId: string, simulationId: string, finalReview: FinalReview) {
+  check(
+    await db().from("simulations").update({ status: "completed", final_review: finalReview }).eq("id", simulationId).eq("owner_id", userId).select("id"),
+    "complete simulation",
+  );
+}
+
+export async function insertProof(userId: string, simulationId: string, slug: string, verificationCode: string, snapshot: unknown) {
+  check(
+    await db().from("proofs").insert({ owner_id: userId, simulation_id: simulationId, slug, verification_code: verificationCode, snapshot }).select("id"),
+    "save proof",
+  );
+}
+
+export async function getPublishedProof(slug: string) {
+  const res = await db().from("proofs").select("*").eq("slug", slug).eq("published", true).maybeSingle();
+  return check(res, "load proof") as ProofRow | null;
+}
