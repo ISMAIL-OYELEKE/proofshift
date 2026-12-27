@@ -14,7 +14,14 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {process.env.AI_MOCK === "1" && (
+          <div className="bg-amber-400 px-4 py-1.5 text-center text-sm font-medium text-amber-950">
+            Test mode: AI answers are samples, not real reviews.
+          </div>
+        )}
+        {children}
+      </body>
     </html>
   );
 }
