@@ -49,3 +49,6 @@ CLAUDE.md
 amplify.local.json
 .secrets/
 /.amplify/
+
+# editor agent settings
+.kiro/
