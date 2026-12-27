@@ -143,7 +143,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
 
       <Card className="mt-6">
         <h2 className="text-lg font-semibold">The work</h2>
-        <p className="mt-1 text-sm text-slate-500">Every task from the week, with the candidate&apos;s own submission.</p>
+        <p className="mt-1 text-sm text-slate-500">Every task from the week. Click a task to read the candidate&apos;s own submission.</p>
         <div className="mt-4 space-y-6">
           {s.days.map((d) => (
             <div key={d.day}>
@@ -156,7 +156,12 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
                     <details className="group rounded-xl ring-1 ring-slate-200">
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3">
                         <span className="text-sm font-medium">{t.title}</span>
-                        <ScoreBadge score={t.score} />
+                        <span className="flex shrink-0 items-center gap-2">
+                          <ScoreBadge score={t.score} />
+                          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="size-4 text-slate-400 transition-transform group-open:rotate-180">
+                            <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
+                          </svg>
+                        </span>
                       </summary>
                       <div className="border-t border-slate-200 p-3">
                         <p className="text-xs text-slate-500">Brief: {t.deliverable}</p>

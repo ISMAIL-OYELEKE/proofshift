@@ -1,6 +1,6 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { model } from "@/lib/server/ai";
+import { aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
 import { getSimulation, getTask, listSubmissions, saveSubmission } from "@/lib/server/data";
 import { LIMITS } from "@/lib/server/limits";
@@ -51,6 +51,6 @@ ${parsed.data.content}
     return Response.json({ submission: row });
   } catch (err) {
     console.error("review failed", err);
-    return Response.json({ error: "The review didn't go through. Your work wasn't lost: please submit again." }, { status: 502 });
+    return aiErrorResponse(err, "The review didn't go through. Your work wasn't lost: please submit again.");
   }
 }

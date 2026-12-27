@@ -1,5 +1,5 @@
 import { generateText, Output } from "ai";
-import { model } from "@/lib/server/ai";
+import { aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
 import { getBundle, insertDay } from "@/lib/server/data";
 import { DAY_FOCUS, dayPlanInstructions } from "@/lib/server/prompts";
@@ -50,6 +50,6 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/simulation
     return Response.json({ day: next });
   } catch (err) {
     console.error("create day failed", err);
-    return Response.json({ error: "Your manager is stuck in a meeting. Please try again." }, { status: 502 });
+    return aiErrorResponse(err, "Your manager is stuck in a meeting. Please try again.");
   }
 }

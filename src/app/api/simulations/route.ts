@@ -1,6 +1,6 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { model } from "@/lib/server/ai";
+import { aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
 import { countSimulationsSince, insertSimulation } from "@/lib/server/data";
 import { LIMITS } from "@/lib/server/limits";
@@ -46,6 +46,6 @@ export async function POST(request: Request) {
     return Response.json({ id });
   } catch (err) {
     console.error("create simulation failed", err);
-    return Response.json({ error: "We couldn't read that job ad. Please try again in a moment." }, { status: 502 });
+    return aiErrorResponse(err, "We couldn't read that job ad. Please try again in a moment.");
   }
 }

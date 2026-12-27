@@ -11,14 +11,15 @@ export async function SiteHeader() {
         <Link href={user ? "/dashboard" : "/"}>
           <Logo />
         </Link>
-        <nav className="flex items-center gap-2">
+        <nav className="flex items-center gap-1 sm:gap-2">
           {user ? (
             <>
-              <ButtonLink href="/dashboard" variant="ghost">
+              <ButtonLink href="/dashboard" variant="ghost" className="hidden sm:inline-flex">
                 My weeks
               </ButtonLink>
-              <ButtonLink href="/new" variant="primary">
-                New simulation
+              <ButtonLink href="/new" variant="primary" className="px-3 sm:px-4">
+                <span className="sm:hidden">New week</span>
+                <span className="hidden sm:inline">New simulation</span>
               </ButtonLink>
               <SignOutButton />
             </>

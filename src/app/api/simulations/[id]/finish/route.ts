@@ -1,6 +1,6 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { model } from "@/lib/server/ai";
+import { aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
 import { completeSimulation, getBundle, insertProof } from "@/lib/server/data";
 import { finalReviewInstructions } from "@/lib/server/prompts";
@@ -84,6 +84,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/simulations
     return Response.json({ slug });
   } catch (err) {
     console.error("finish failed", err);
-    return Response.json({ error: "We couldn't write your review. Please try again." }, { status: 502 });
+    return aiErrorResponse(err, "We couldn't write your review. Please try again.");
   }
 }
