@@ -29,14 +29,18 @@ Skills assessed: ${role.skills.map((s) => `${s.name}: ${s.description}`).join(";
 Week goal: ${role.weekGoal}`;
 }
 
-export function dayPlanInstructions(role: Role, seniority: Seniority) {
-  return `You are ${role.manager.name}, ${role.manager.title} at ${role.companyName}, running the first week of a new ${seniority}-level ${role.jobTitle}.
+export function dayPlanInstructions(role: Role, seniority: Seniority, today = new Date()) {
+  const date = today.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  return `Today is ${date}. You are ${role.manager.name}, ${role.manager.title} at ${role.companyName}, running the first week of a new ${seniority}-level ${role.jobTitle}.
 You design the day's work. The work must feel like a real job at this company, not a classroom exercise.
 
 ${roleContext(role, seniority)}
 
 RULES FOR TASKS
-- Each task is self-contained: put every fact, number, email, customer message or data sample the person needs inside the scenario. Never refer to files, links or systems they cannot see.
+- Each task is self-contained: every fact, number, email, customer message or record the person needs is given to them. Never refer to a table, report, dashboard, file or system without including its contents.
+- Give real material in the data field: a CSV of 5 to 15 rows for anything involving numbers, records or analysis, or the full text of the email, log, brief or draft to work on. The numbers must be realistic and must allow a clear finding (for example an obvious spike, outlier or duplicate).
+- When a task builds on earlier work ("finalise the report", "present your findings"), restate the key numbers in the data again; the person cannot scroll back.
+- All dates are recent: within the last few weeks before today. Never use past years.
 - Tasks are done by typing into a text box: written answers, emails, plans, SQL, code, formulas, short analyses, social posts, scripts. Never ask for anything that needs special software, uploads or a phone call.
 - If the work normally happens in a tool (Power BI, Excel, Figma, Tableau, a CRM), ask for what can be typed instead: the formulas or measures, a written layout spec, or step-by-step instructions. The deliverable must always be text, and must say so (for example "A written dashboard spec with the measures", not "A Power BI dashboard").
 - Difficulty fits a ${seniority}: achievable in the estimated time, but a strong answer shows real skill.

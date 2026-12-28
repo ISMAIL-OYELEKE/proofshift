@@ -5,6 +5,7 @@ import type { MessageRow, SubmissionRow, TaskRow } from "@/lib/server/data";
 import { Badge, Button, Card, ScoreBadge, Spinner } from "../ui";
 import { ManagerChat } from "./manager-chat";
 import { ReviewView } from "./review-view";
+import { splitScenario } from "@/lib/task-data";
 
 const MAX_ATTEMPTS = 2;
 
@@ -27,6 +28,7 @@ export function TaskPanel({
 }) {
   const router = useRouter();
   const latest = submissions.at(-1);
+  const scenario = splitScenario(task.scenario);
   const draftKey = `proofshift:draft:${task.id}`;
   const [draft, setDraftState] = useState("");
   // Unsent work is kept in this browser per task, so switching tasks or
@@ -88,7 +90,17 @@ export function TaskPanel({
             </Badge>
           ))}
         </div>
-        <p className="mt-4 whitespace-pre-line text-sm leading-6 text-slate-700">{task.scenario}</p>
+        <p className="mt-4 whitespace-pre-line text-sm leading-6 text-slate-700">{scenario.text}</p>
+        {scenario.data && (
+          <div className="mt-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Data and materials</p>
+            {scenario.data.includes(",") && scenario.data.split("\n").length > 1 && !scenario.data.includes(". ") ? (
+              <CsvTable csv={scenario.data} />
+            ) : (
+              <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-mono text-xs text-slate-700">{scenario.data}</pre>
+            )}
+          </div>
+        )}
         <div className="mt-4 rounded-xl bg-slate-50 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">What to hand in</p>
           <p className="mt-1 text-sm">{task.deliverable}</p>
@@ -142,6 +154,40 @@ export function TaskPanel({
       )}
 
       {!closed && <ManagerChat taskId={task.id} managerName={managerName} initial={messages} disabled={closed} />}
+    </div>
+  );
+}
+
+function CsvTable({ csv }: { csv: string }) {
+  const rows = csv
+    .trim()
+    .split("\n")
+    .map((line) => line.split(",").map((c) => c.trim()));
+  const [head, ...body] = rows;
+  return (
+    <div className="mt-1 max-h-80 overflow-auto rounded-lg ring-1 ring-slate-200">
+      <table className="w-full text-left text-xs">
+        <thead className="sticky top-0 bg-slate-100">
+          <tr>
+            {head.map((h, i) => (
+              <th key={i} className="px-3 py-2 font-semibold text-slate-700">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {body.map((r, i) => (
+            <tr key={i} className="border-t border-slate-100">
+              {r.map((c, j) => (
+                <td key={j} className="px-3 py-1.5 font-mono text-slate-700">
+                  {c}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

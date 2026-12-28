@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import type { DayPlan, FinalReview, Review, Role, Seniority } from "@/lib/schemas";
+import { joinScenario } from "@/lib/task-data";
 
 export type SimulationRow = {
   id: string;
@@ -99,7 +100,7 @@ export async function insertDay(userId: string, sim: SimulationRow, dayNumber: n
     day_id: day.id,
     position: dayNumber * 10 + i,
     title: t.title,
-    scenario: t.scenario,
+    scenario: joinScenario(t.scenario, t.data),
     deliverable: t.deliverable,
     skills: t.skills,
     rubric: t.rubric,

@@ -43,7 +43,12 @@ export const DayPlanSchema = z.object({
         title: z.string(),
         scenario: z
           .string()
-          .describe("The situation and everything needed to do the task: context, data, names, constraints. 80 to 200 words. Include any sample data inline."),
+          .describe("The situation and everything needed to do the task: context, names, constraints. 80 to 200 words. Put tables and numbers in data, not here."),
+        data: z
+          .string()
+          .describe(
+            "The actual data the task works on, as plain CSV with a header row (5 to 15 rows), or the full text of an email, log or document to work with. Required whenever the task involves numbers, records, analysis, reports, checking or editing something. Empty string only for tasks that need no material.",
+          ),
         deliverable: z.string().describe("Exactly what to hand in, in one or two sentences"),
         skills: z.array(z.string()).min(1).max(3).describe("Skill names, taken from the role's skills list"),
         rubric: z.array(z.string()).min(3).max(4).describe("What a strong submission does, as short criteria"),

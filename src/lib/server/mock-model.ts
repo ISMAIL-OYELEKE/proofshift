@@ -136,6 +136,7 @@ function mockDayPlan(text: string) {
   const tasks = DAY_TASKS[day].map((t, i) => ({
     title: t.title,
     scenario: `It's Day ${day} at ${company}. ${manager} has asked you, as the new ${title}, to take this on. A customer, a retail chain with 40 branches across Lagos and Abuja, has raised the same issue three times this month, and the team wants a fresh pair of eyes. You have the following notes from the team: the issue started after last month's update; it affects about 15% of users; Tunde thinks it is a configuration problem, while Chioma thinks it is a training issue on the customer's side. Nobody has written it up properly yet. Keep your answer practical and specific to this situation, and write it as you would for a real colleague.`,
+    data: "branch,city,tickets_last_30_days,users_affected\nIkeja,Lagos,14,120\nLekki,Lagos,9,85\nWuse,Abuja,11,97\nGarki,Abuja,3,22\nYaba,Lagos,6,51",
     deliverable: t.deliverable,
     skills: [skills[(day + i) % skills.length], skills[(day + i + 1) % skills.length]],
     rubric: ["Answers exactly what was asked", "Specific to the situation, not generic", "Clear and easy to act on"],
