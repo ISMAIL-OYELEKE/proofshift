@@ -47,9 +47,13 @@ export const DayPlanSchema = z.object({
         data: z
           .string()
           .describe(
-            "The actual data the task works on, as plain CSV with a header row (5 to 15 rows), or the full text of an email, log or document to work with. Required whenever the task involves numbers, records, analysis, reports, checking or editing something. Empty string only for tasks that need no material.",
+            "Required for every task: the material the person works from. A CSV with a header row (5 to 15 rows) for numbers, records or analysis; otherwise the full text they need, such as product facts, audience and brand voice for content work, the customer's message for a reply, or the notes and details shared in a meeting or tool tour.",
           ),
-        deliverable: z.string().describe("Exactly what to hand in, in one or two sentences"),
+        deliverable: z
+          .string()
+          .describe(
+            "Exactly what to hand in, in one or two sentences. If it needs a tool (Canva, Excel, Power BI, Figma, the AWS console...), ask for a screenshot or PDF export and end with a typed fallback, such as 'No Canva? Describe the layout, image and colours in words.'",
+          ),
         skills: z.array(z.string()).min(1).max(3).describe("Skill names, taken from the role's skills list"),
         rubric: z.array(z.string()).min(3).max(4).describe("What a strong submission does, as short criteria"),
         estimatedMinutes: z.number().int().min(10).max(90),

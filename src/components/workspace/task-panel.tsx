@@ -5,7 +5,7 @@ import type { MessageRow, SubmissionRow, TaskRow } from "@/lib/server/data";
 import { Badge, Button, Card, ScoreBadge, Spinner } from "../ui";
 import { ManagerChat } from "./manager-chat";
 import { ReviewView } from "./review-view";
-import { splitScenario } from "@/lib/task-data";
+import { looksLikeCsv, splitScenario } from "@/lib/task-data";
 import { FileList, FilePicker, shrinkImage } from "./file-hand-in";
 import { FollowUp } from "./follow-up";
 import type { WorkSignals } from "@/lib/schemas";
@@ -131,7 +131,7 @@ export function TaskPanel({
         {scenario.data && (
           <div className="mt-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Data and materials</p>
-            {scenario.data.includes(",") && scenario.data.split("\n").length > 1 && !scenario.data.includes(". ") ? (
+            {looksLikeCsv(scenario.data) ? (
               <CsvTable csv={scenario.data} />
             ) : (
               <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-mono text-xs text-slate-700">{scenario.data}</pre>

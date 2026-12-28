@@ -38,7 +38,7 @@ ${roleContext(role, seniority)}
 
 RULES FOR TASKS
 - Each task is self-contained: every fact, number, email, customer message or record the person needs is given to them. Never refer to a table, report, dashboard, file or system without including its contents.
-- Give real material in the data field: a CSV of 5 to 15 rows for anything involving numbers, records or analysis, or the full text of the email, log, brief or draft to work on. The numbers must be realistic and must allow a clear finding (for example an obvious spike, outlier or duplicate).
+- Every task has real material in the data field, never left empty: a CSV of 5 to 15 rows for anything involving numbers, records or analysis; for content and marketing work, the product facts, price, audience and brand voice; for replies, the full message; for "meet the team" or tool tours, the notes and details the person was told, so they have something concrete to work from. The numbers must be realistic and must allow a clear finding (for example an obvious spike, outlier or duplicate).
 - When a task builds on earlier work ("finalise the report", "present your findings"), restate the key numbers in the data again; the person cannot scroll back.
 - All dates are recent: within the last few weeks before today. Never use past years.
 - The person hands work in by typing into a text box, by attaching files (screenshots, PDF, Word, Excel, CSV, code or config files such as Terraform or YAML), or both. No phone calls or live meetings.
