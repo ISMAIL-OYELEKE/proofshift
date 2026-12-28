@@ -74,7 +74,7 @@ export const ReviewSchema = z.object({
     .array(z.object({ skill: z.string(), score: z.number().int().min(1).max(5), comment: z.string() }))
     .min(1)
     .max(3),
-  whatWorked: z.array(z.string()).min(1).max(3),
+  whatWorked: z.array(z.string()).max(3).describe("Up to 3 real strengths; empty if nothing in the submission works"),
   toImprove: z.array(z.string()).min(1).max(3),
   managerNote: z.string().describe("Two to four sentences from the manager, direct and specific, as a real manager would write"),
   followUpQuestion: z
