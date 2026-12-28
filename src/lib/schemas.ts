@@ -19,15 +19,12 @@ export const RoleSchema = z.object({
   }),
   team: z
     .array(z.object({ name: z.string(), role: z.string() }))
-    .min(2)
-    .max(3)
-    .describe("Teammates the new hire will work with"),
-  tools: z.array(z.string()).max(8).describe("Tools and software the ad mentions or the role clearly needs"),
+    .describe("2 or 3 teammates the new hire will work with"),
+  tools: z.array(z.string()).describe("Up to 8 tools and software the ad mentions or the role clearly needs"),
   skills: z
     .array(z.object({ name: z.string(), description: z.string() }))
-    .min(4)
-    .max(6)
-    .describe("The core skills the ad asks for, short names such as 'SQL reporting' or 'Customer communication'"),
+    .min(1)
+    .describe("4 to 6 core skills the ad asks for, short names such as 'SQL reporting' or 'Customer communication'"),
   weekGoal: z.string().describe("One sentence: what the new hire should achieve by the end of the first week"),
 });
 export type Role = z.infer<typeof RoleSchema>;
@@ -54,13 +51,13 @@ export const DayPlanSchema = z.object({
           .describe(
             "Exactly what to hand in, in one or two sentences. If it needs a tool (Canva, Excel, Power BI, Figma, the AWS console...), ask for a screenshot or PDF export and end with a typed fallback, such as 'No Canva? Describe the layout, image and colours in words.'",
           ),
-        skills: z.array(z.string()).min(1).max(3).describe("Skill names, taken from the role's skills list"),
-        rubric: z.array(z.string()).min(3).max(4).describe("What a strong submission does, as short criteria"),
-        estimatedMinutes: z.number().int().min(10).max(90),
+        skills: z.array(z.string()).describe("1 to 3 skill names, taken from the role's skills list"),
+        rubric: z.array(z.string()).describe("3 or 4 short criteria for what a strong submission does"),
+        estimatedMinutes: z.number().describe("Minutes the task should take, 10 to 90"),
       }),
     )
-    .min(2)
-    .max(3),
+    .min(1)
+    .describe("2 or 3 tasks"),
 });
 export type DayPlan = z.infer<typeof DayPlanSchema>;
 
@@ -68,14 +65,13 @@ export const ReviewSchema = z.object({
   addressesTask: z
     .boolean()
     .describe("Decide this first. false if the submission answers a different task, is off-topic, empty, or just repeats the brief; true only if it is a real attempt at THIS task's deliverable"),
-  score: z.number().int().min(0).max(100).describe("Overall score out of 100"),
+  score: z.number().describe("Overall score, a whole number from 0 to 100"),
   verdict: z.enum(["exceeds", "meets", "needs_work"]),
   skillScores: z
-    .array(z.object({ skill: z.string(), score: z.number().int().min(1).max(5), comment: z.string() }))
-    .min(1)
-    .max(3),
-  whatWorked: z.array(z.string()).max(3).describe("Up to 3 real strengths; empty if nothing in the submission works"),
-  toImprove: z.array(z.string()).min(1).max(3),
+    .array(z.object({ skill: z.string(), score: z.number().describe("1 to 5"), comment: z.string() }))
+    .describe("One entry for each of the task's skills, up to 3"),
+  whatWorked: z.array(z.string()).describe("Up to 3 real strengths; empty if nothing in the submission works"),
+  toImprove: z.array(z.string()).describe("1 to 3 specific improvements"),
   managerNote: z.string().describe("Two to four sentences from the manager, direct and specific, as a real manager would write"),
   followUpQuestion: z
     .string()
@@ -88,21 +84,63 @@ export type Review = z.infer<typeof ReviewSchema>;
 export const FinalReviewSchema = z.object({
   rating: z.enum(["Outstanding", "Strong", "Solid", "Developing"]),
   summary: z.string().describe("Three to five sentences summarising the week's performance with specific evidence"),
-  strengths: z.array(z.string()).min(2).max(4),
-  growthAreas: z.array(z.string()).min(1).max(3),
+  strengths: z.array(z.string()).describe("2 to 4 strengths"),
+  growthAreas: z.array(z.string()).describe("1 to 3 growth areas"),
   skillLevels: z
-    .array(z.object({ skill: z.string(), level: z.number().int().min(1).max(5), evidence: z.string() }))
-    .min(3)
-    .max(6),
+    .array(z.object({ skill: z.string(), level: z.number().describe("1 to 5"), evidence: z.string() }))
+    .describe("One entry per role skill, 3 to 6"),
   reference: z
     .string()
     .describe("A short reference-style paragraph from the manager that an employer could read, honest and specific, 60 to 120 words"),
   nextSteps: z
     .array(z.object({ step: z.string(), resource: z.string().describe("A free resource to learn it, named, such as a well-known free course or documentation site") }))
-    .min(2)
-    .max(4),
+    .describe("2 to 4 next steps"),
 });
 export type FinalReview = z.infer<typeof FinalReviewSchema>;
+
+/*
+ * The schemas above describe sizes and ranges to the model but do not enforce
+ * them: one extra list item used to throw away a whole day or review. These
+ * functions tidy the output instead, so a slightly-off answer still works.
+ */
+const upTo = <T>(list: T[], n: number) => list.slice(0, n);
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number.isFinite(n) ? n : lo)));
+
+export function tidyRole(r: Role): Role {
+  return { ...r, team: upTo(r.team, 3), tools: upTo(r.tools, 8), skills: upTo(r.skills, 6) };
+}
+
+export function tidyDayPlan(p: DayPlan): DayPlan {
+  return {
+    ...p,
+    tasks: upTo(p.tasks, 3).map((t) => ({
+      ...t,
+      skills: upTo(t.skills, 3),
+      rubric: upTo(t.rubric, 4),
+      estimatedMinutes: clamp(t.estimatedMinutes, 10, 90),
+    })),
+  };
+}
+
+export function tidyReview(r: Review): Review {
+  return {
+    ...r,
+    score: clamp(r.score, 0, 100),
+    skillScores: upTo(r.skillScores, 3).map((s) => ({ ...s, score: clamp(s.score, 1, 5) })),
+    whatWorked: upTo(r.whatWorked, 3),
+    toImprove: upTo(r.toImprove, 3),
+  };
+}
+
+export function tidyFinalReview(f: FinalReview): FinalReview {
+  return {
+    ...f,
+    strengths: upTo(f.strengths, 4),
+    growthAreas: upTo(f.growthAreas, 3),
+    skillLevels: upTo(f.skillLevels, 6).map((s) => ({ ...s, level: clamp(s.level, 1, 5) })),
+    nextSteps: upTo(f.nextSteps, 4),
+  };
+}
 
 export type ProofSnapshot = {
   candidateName: string;

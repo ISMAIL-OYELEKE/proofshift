@@ -3,7 +3,7 @@ import { aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
 import { getBundle, insertDay, pendingFollowUps } from "@/lib/server/data";
 import { DAY_FOCUS, dayPlanInstructions } from "@/lib/server/prompts";
-import { DayPlanSchema } from "@/lib/schemas";
+import { DayPlanSchema, tidyDayPlan } from "@/lib/schemas";
 
 export const maxDuration = 60;
 
@@ -49,7 +49,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/simulation
       output: Output.object({ schema: DayPlanSchema }),
       maxOutputTokens: 3000,
     });
-    await insertDay(user.id, sim, next, plan);
+    await insertDay(user.id, sim, next, tidyDayPlan(plan));
     return Response.json({ day: next });
   } catch (err) {
     console.error("create day failed", err);

@@ -5,7 +5,7 @@ import { userOr401 } from "@/lib/server/auth";
 import { countSimulationsSince, insertSimulation } from "@/lib/server/data";
 import { LIMITS } from "@/lib/server/limits";
 import { parseAdInstructions } from "@/lib/server/prompts";
-import { RoleSchema, SENIORITY } from "@/lib/schemas";
+import { RoleSchema, SENIORITY, tidyRole } from "@/lib/schemas";
 
 export const maxDuration = 60;
 
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       output: Output.object({ schema: RoleSchema }),
       maxOutputTokens: 2000,
     });
-    const id = await insertSimulation(user.id, parsed.data.jobAd, parsed.data.seniority, role);
+    const id = await insertSimulation(user.id, parsed.data.jobAd, parsed.data.seniority, tidyRole(role));
     return Response.json({ id });
   } catch (err) {
     console.error("create simulation failed", err);

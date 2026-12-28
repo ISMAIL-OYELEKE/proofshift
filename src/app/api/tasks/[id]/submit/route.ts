@@ -4,7 +4,7 @@ import { userOr401 } from "@/lib/server/auth";
 import { getSimulation, getTask, listSubmissions, saveSubmission, type UploadedFile } from "@/lib/server/data";
 import { LIMITS } from "@/lib/server/limits";
 import { reviewInstructions } from "@/lib/server/prompts";
-import { ReviewSchema } from "@/lib/schemas";
+import { ReviewSchema, tidyReview } from "@/lib/schemas";
 import { MAX_FILES, MAX_TOTAL_BYTES, classifyFile, formatBytes, isGradable } from "@/lib/files";
 
 export const maxDuration = 60;
@@ -86,13 +86,14 @@ ${textFiles.join("\n\n")}`,
   };
 
   try {
-    const { output: raw } = await generateText({
+    const { output: untidy } = await generateText({
       model,
       instructions: reviewInstructions(sim.role, sim.seniority),
       messages: [{ role: "user", content: [text, ...binaryParts] }],
       output: Output.object({ schema: ReviewSchema }),
       maxOutputTokens: 1500,
     });
+    const raw = tidyReview(untidy);
     // Backstop: models can be generous with off-topic work, so cap it in code.
     const review = raw.addressesTask ? raw : { ...raw, score: Math.min(raw.score, 15), verdict: "needs_work" as const };
     const row = await saveSubmission(user.id, task, previous.length + 1, content, review, uploads, signals);
