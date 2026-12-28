@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { Badge, Card, Logo, ScoreBadge } from "@/components/ui";
 import { getPublishedProof } from "@/lib/server/data";
+import { FileList } from "@/components/workspace/file-hand-in";
 import { revisionGrowth } from "@/lib/growth";
 import { formatCode, verificationCode } from "@/lib/server/proof";
 import type { ProofSnapshot } from "@/lib/schemas";
@@ -167,7 +168,10 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
                       </summary>
                       <div className="border-t border-slate-200 p-3">
                         <p className="text-xs text-slate-500">Brief: {t.deliverable}</p>
-                        <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm text-slate-700">{t.submission}</pre>
+                        {t.submission && (
+                          <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm text-slate-700">{t.submission}</pre>
+                        )}
+                        {t.files && t.files.length > 0 && <FileList files={t.files} baseHref={`/proof/${proof.slug}/files`} />}
                       </div>
                     </details>
                   </li>

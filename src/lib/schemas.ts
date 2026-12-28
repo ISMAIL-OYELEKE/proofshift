@@ -114,6 +114,8 @@ export type ProofSnapshot = {
       score: number | null;
       /** Score of the first attempt when the task was revised, else null. Missing on older proofs. */
       revisedFrom?: number | null;
+      /** Files handed in with the final attempt, with hashes so the proof covers them. Missing on older proofs. */
+      files?: { id: string; name: string; mediaType: string; size: number; sha256: string }[];
       skillScores: Review["skillScores"];
     }[];
   }[];

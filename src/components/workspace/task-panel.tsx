@@ -6,6 +6,8 @@ import { Badge, Button, Card, ScoreBadge, Spinner } from "../ui";
 import { ManagerChat } from "./manager-chat";
 import { ReviewView } from "./review-view";
 import { splitScenario } from "@/lib/task-data";
+import { FileList, FilePicker, shrinkImage } from "./file-hand-in";
+import { MAX_TOTAL_BYTES, classifyFile, formatBytes, isGradable } from "@/lib/files";
 
 const MAX_ATTEMPTS = 2;
 
@@ -44,22 +46,26 @@ export function TaskPanel({
     if (value) window.localStorage.setItem(draftKey, value);
     else window.localStorage.removeItem(draftKey);
   }
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const totalBytes = files.reduce((n, f) => n + f.size, 0);
+  const hasGradableFile = files.some((f) => isGradable(classifyFile(f.name, f.type).kind));
+  const ready = (draft.trim().length >= 20 || hasGradableFile) && totalBytes <= MAX_TOTAL_BYTES;
   const canSubmit = !closed && submissions.length < MAX_ATTEMPTS;
 
   async function submit() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/tasks/${task.id}/submit`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ content: draft }),
-      });
+      const form = new FormData();
+      form.set("content", draft);
+      for (const f of files) form.append("files", f);
+      const res = await fetch(`/api/tasks/${task.id}/submit`, { method: "POST", body: form });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? "Something went wrong.");
       setDraft("");
+      setFiles([]);
       onSubmitted();
       router.refresh();
     } catch (e) {
@@ -119,7 +125,10 @@ export function TaskPanel({
             <p className="text-sm font-semibold">{s.attempt === 1 ? "Your submission" : `Revision ${s.attempt - 1}`}</p>
             <ScoreBadge score={s.score} />
           </div>
-          <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm text-slate-700">{s.content}</pre>
+          {s.content && (
+            <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm text-slate-700">{s.content}</pre>
+          )}
+          {s.files?.length > 0 && <FileList files={s.files} baseHref="/api/files" />}
           {s.review && <ReviewView review={s.review} managerName={managerName} />}
         </Card>
       ))}
@@ -134,13 +143,21 @@ export function TaskPanel({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={10}
-            placeholder={latest ? "Use the feedback above to improve your answer…" : "Write your answer here…"}
+            placeholder={latest ? "Use the feedback above to improve your answer…" : "Write your answer here, or attach your work below and add a short note…"}
             className="mt-2 w-full rounded-lg border border-slate-300 p-3 font-mono text-sm focus:border-brand-600 focus:outline-none"
+          />
+          <FilePicker
+            files={files}
+            onAdd={async (picked) => setFiles([...files, ...(await Promise.all(picked.map(shrinkImage)))])}
+            onRemove={(i) => setFiles(files.filter((_, j) => j !== i))}
           />
           {error && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
           <div className="mt-3 flex items-center justify-between gap-3">
-            <span className="text-xs text-slate-500">{draft.length.toLocaleString()} characters</span>
-            <Button onClick={submit} disabled={busy || draft.trim().length < 20}>
+            <span className="text-xs text-slate-500">
+              {draft.length.toLocaleString()} characters
+              {files.length > 0 && ` · ${files.length} file${files.length === 1 ? "" : "s"}, ${formatBytes(totalBytes)}`}
+            </span>
+            <Button onClick={submit} disabled={busy || !ready}>
               {busy ? (
                 <>
                   <Spinner /> {managerName.split(" ")[0]} is reviewing…

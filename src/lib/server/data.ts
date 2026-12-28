@@ -1,5 +1,7 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { db } from "./db";
+import type { FileKind, FileMeta } from "@/lib/files";
 import type { DayPlan, FinalReview, Review, Role, Seniority } from "@/lib/schemas";
 import { joinScenario } from "@/lib/task-data";
 
@@ -28,9 +30,19 @@ export type TaskRow = {
   estimated_minutes: number;
   status: "open" | "reviewed";
 };
-export type SubmissionRow = { id: string; task_id: string; attempt: number; content: string; review: Review | null; score: number | null; created_at: string };
+export type SubmissionRow = {
+  id: string;
+  task_id: string;
+  attempt: number;
+  content: string;
+  review: Review | null;
+  score: number | null;
+  files: FileMeta[];
+  created_at: string;
+};
+export type UploadedFile = { name: string; mediaType: string; kind: FileKind; bytes: Uint8Array };
 export type MessageRow = { id: string; task_id: string | null; sender: "user" | "manager"; content: string; created_at: string };
-export type ProofRow = { id: string; simulation_id: string; slug: string; verification_code: string; snapshot: unknown; published: boolean; created_at: string };
+export type ProofRow = { id: string; owner_id: string; simulation_id: string; slug: string; verification_code: string; snapshot: unknown; published: boolean; created_at: string };
 
 function check<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {
   if (res.error) throw new Error(`${what}: ${res.error.message}`);
@@ -121,13 +133,53 @@ export async function listSubmissions(userId: string, taskId: string) {
   return check(res, "load submissions") as SubmissionRow[];
 }
 
-export async function saveSubmission(userId: string, task: TaskRow, attempt: number, content: string, review: Review) {
+export async function saveSubmission(
+  userId: string,
+  task: TaskRow,
+  attempt: number,
+  content: string,
+  review: Review,
+  uploads: UploadedFile[] = [],
+) {
+  const files: (FileMeta & { data: string })[] = uploads.map((f) => {
+    const buf = Buffer.from(f.bytes);
+    return {
+      id: crypto.randomUUID(),
+      name: f.name,
+      mediaType: f.mediaType,
+      size: buf.length,
+      sha256: createHash("sha256").update(buf).digest("hex"),
+      kind: f.kind,
+      data: buf.toString("base64"),
+    };
+  });
+  const meta: FileMeta[] = files.map(({ data: _data, ...m }) => m);
   const res = await db()
     .from("submissions")
-    .insert({ owner_id: userId, simulation_id: task.simulation_id, task_id: task.id, attempt, content, review, score: review.score })
+    .insert({ owner_id: userId, simulation_id: task.simulation_id, task_id: task.id, attempt, content, review, score: review.score, files: meta })
     .select("*")
     .single();
   const row = check(res, "save submission") as SubmissionRow;
+  if (files.length) {
+    check(
+      await db()
+        .from("submission_files")
+        .insert(
+          files.map((f) => ({
+            id: f.id,
+            submission_id: row.id,
+            owner_id: userId,
+            name: f.name,
+            media_type: f.mediaType,
+            size_bytes: f.size,
+            sha256: f.sha256,
+            data: f.data,
+          })),
+        )
+        .select("id"),
+      "save files",
+    );
+  }
   check(await db().from("tasks").update({ status: "reviewed" }).eq("id", task.id).eq("owner_id", userId).select("id"), "update task");
   return row;
 }
@@ -161,4 +213,11 @@ export async function insertProof(userId: string, simulationId: string, slug: st
 export async function getPublishedProof(slug: string) {
   const res = await db().from("proofs").select("*").eq("slug", slug).eq("published", true).maybeSingle();
   return check(res, "load proof") as ProofRow | null;
+}
+
+export type StoredFile = { id: string; submission_id: string; owner_id: string; name: string; media_type: string; sha256: string; data: string };
+
+export async function getSubmissionFile(fileId: string) {
+  const res = await db().from("submission_files").select("id, submission_id, owner_id, name, media_type, sha256, data").eq("id", fileId).maybeSingle();
+  return check(res, "load file") as StoredFile | null;
 }
