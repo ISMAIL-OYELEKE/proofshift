@@ -159,6 +159,7 @@ function mockReview(text: string) {
     .filter(Boolean)
     .slice(0, 3);
   return {
+    addressesTask: true,
     score,
     verdict: score >= 80 ? "exceeds" : score >= 60 ? "meets" : "needs_work",
     skillScores: skills.map((skill) => ({

@@ -31,7 +31,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/tasks/[id]/
   const last = previous.at(-1);
 
   try {
-    const { output: review } = await generateText({
+    const { output: raw } = await generateText({
       model,
       instructions: reviewInstructions(sim.role, sim.seniority),
       prompt: `TASK: ${task.title}
@@ -47,6 +47,8 @@ ${parsed.data.content}
       output: Output.object({ schema: ReviewSchema }),
       maxOutputTokens: 1500,
     });
+    // Backstop: models can be generous with off-topic work, so cap it in code.
+    const review = raw.addressesTask ? raw : { ...raw, score: Math.min(raw.score, 15), verdict: "needs_work" as const };
     const row = await saveSubmission(user.id, task, previous.length + 1, parsed.data.content, review);
     return Response.json({ submission: row });
   } catch (err) {

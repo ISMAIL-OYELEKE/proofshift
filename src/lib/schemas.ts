@@ -56,6 +56,9 @@ export const DayPlanSchema = z.object({
 export type DayPlan = z.infer<typeof DayPlanSchema>;
 
 export const ReviewSchema = z.object({
+  addressesTask: z
+    .boolean()
+    .describe("Decide this first. false if the submission answers a different task, is off-topic, empty, or just repeats the brief; true only if it is a real attempt at THIS task's deliverable"),
   score: z.number().int().min(0).max(100).describe("Overall score out of 100"),
   verdict: z.enum(["exceeds", "meets", "needs_work"]),
   skillScores: z
