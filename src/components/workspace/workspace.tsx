@@ -32,6 +32,12 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
     };
   });
   const lastDay = dayStats.at(-1);
+  const followUpsPending = (dayTasks: { id: string }[]) =>
+    dayTasks.some((t) => {
+      const last = submissions.filter((s) => s.task_id === t.id).at(-1);
+      return !!last?.review?.followUpQuestion && last.followup_answer == null;
+    });
+  const lastDayPending = lastDay ? followUpsPending(lastDay.tasks) : false;
 
   // null = follow the latest day, so a newly planned day opens by itself.
   const [dayNumber, setDayNumber] = useState<number | null>(null);
@@ -200,7 +206,12 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
               ))}
             </ul>
 
-            {sim.status === "active" && lastDay?.done && lastDay.day.day_number < 5 && current.day.id === lastDay.day.id && (
+            {sim.status === "active" && lastDay?.done && lastDayPending && current.day.id === lastDay.day.id && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                {role.manager.name.split(" ")[0]} has a follow-up question on one of today&apos;s tasks. Answer it to {lastDay.day.day_number < 5 ? "start the next day" : "finish the week"}.
+              </p>
+            )}
+            {sim.status === "active" && lastDay?.done && !lastDayPending && lastDay.day.day_number < 5 && current.day.id === lastDay.day.id && (
               <Button onClick={nextDay} disabled={busy} className="w-full">
                 {busy ? (
                   <>
@@ -215,7 +226,7 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
           </aside>
 
           <section className="min-w-0 space-y-6">
-            {sim.status === "active" && lastDay?.done && lastDay.day.day_number === 5 && <FinishWeek simulationId={sim.id} defaultName={defaultName} />}
+            {sim.status === "active" && lastDay?.done && !lastDayPending && lastDay.day.day_number === 5 && <FinishWeek simulationId={sim.id} defaultName={defaultName} />}
             {proof && (
               <Card className="bg-brand-50 ring-brand-500">
                 <p className="font-semibold">Week complete. Your proof page is live.</p>

@@ -1,12 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MessageRow, SubmissionRow, TaskRow } from "@/lib/server/data";
 import { Badge, Button, Card, ScoreBadge, Spinner } from "../ui";
 import { ManagerChat } from "./manager-chat";
 import { ReviewView } from "./review-view";
 import { splitScenario } from "@/lib/task-data";
 import { FileList, FilePicker, shrinkImage } from "./file-hand-in";
+import { FollowUp } from "./follow-up";
+import type { WorkSignals } from "@/lib/schemas";
 import { MAX_TOTAL_BYTES, classifyFile, formatBytes, isGradable } from "@/lib/files";
 
 const MAX_ATTEMPTS = 2;
@@ -46,6 +48,30 @@ export function TaskPanel({
     if (value) window.localStorage.setItem(draftKey, value);
     else window.localStorage.removeItem(draftKey);
   }
+  // Honest work signals: time on task and typed vs pasted characters, kept per
+  // task in this browser and sent with the submission. Shown as plain facts.
+  const signalsKey = `proofshift:signals:${task.id}`;
+  const signals = useRef<WorkSignals>({ activeSeconds: 0, typedChars: 0, pastedChars: 0 });
+  const pasting = useRef(false);
+  const saveSignals = () => window.localStorage.setItem(signalsKey, JSON.stringify(signals.current));
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(signalsKey) ?? "null");
+      if (saved) signals.current = { ...signals.current, ...saved };
+    } catch {}
+  }, [signalsKey]);
+  const open = !closed && submissions.length < MAX_ATTEMPTS;
+  useEffect(() => {
+    if (!open) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible" && document.hasFocus()) {
+        signals.current.activeSeconds += 5;
+        saveSignals();
+      }
+    }, 5000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, signalsKey]);
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,12 +86,17 @@ export function TaskPanel({
     try {
       const form = new FormData();
       form.set("content", draft);
+      form.set("activeSeconds", String(signals.current.activeSeconds));
+      form.set("typedChars", String(signals.current.typedChars));
+      form.set("pastedChars", String(signals.current.pastedChars));
       for (const f of files) form.append("files", f);
       const res = await fetch(`/api/tasks/${task.id}/submit`, { method: "POST", body: form });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? "Something went wrong.");
       setDraft("");
       setFiles([]);
+      signals.current = { activeSeconds: 0, typedChars: 0, pastedChars: 0 };
+      window.localStorage.removeItem(signalsKey);
       onSubmitted();
       router.refresh();
     } catch (e) {
@@ -130,6 +161,17 @@ export function TaskPanel({
           )}
           {s.files?.length > 0 && <FileList files={s.files} baseHref="/api/files" />}
           {s.review && <ReviewView review={s.review} managerName={managerName} />}
+          {s.review?.followUpQuestion && (s.id === latest?.id || s.followup_answer != null) && (
+            <FollowUp
+              submissionId={s.id}
+              managerName={managerName}
+              question={s.review.followUpQuestion}
+              startedAt={s.followup_started_at}
+              answer={s.followup_answer}
+              seconds={s.followup_seconds}
+              closed={closed}
+            />
+          )}
         </Card>
       ))}
 
@@ -141,7 +183,20 @@ export function TaskPanel({
           <textarea
             id={`draft-${task.id}`}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              const added = e.target.value.length - draft.length;
+              if (added > 0 && !pasting.current) {
+                signals.current.typedChars += added;
+                saveSignals();
+              }
+              pasting.current = false;
+              setDraft(e.target.value);
+            }}
+            onPaste={(e) => {
+              pasting.current = true;
+              signals.current.pastedChars += e.clipboardData.getData("text").length;
+              saveSignals();
+            }}
             rows={10}
             placeholder={latest ? "Use the feedback above to improve your answer…" : "Write your answer here, or attach your work below and add a short note…"}
             className="mt-2 w-full rounded-lg border border-slate-300 p-3 font-mono text-sm focus:border-brand-600 focus:outline-none"

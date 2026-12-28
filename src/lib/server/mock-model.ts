@@ -161,6 +161,7 @@ function mockReview(text: string) {
     .slice(0, 3);
   return {
     addressesTask: true,
+    followUpQuestion: "Which part of your answer would you check first if a teammate disagreed with it, and why?",
     score,
     verdict: score >= 80 ? "exceeds" : score >= 60 ? "meets" : "needs_work",
     skillScores: skills.map((skill) => ({

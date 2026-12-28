@@ -1,7 +1,7 @@
 import { generateText, Output } from "ai";
 import { aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
-import { getBundle, insertDay } from "@/lib/server/data";
+import { getBundle, insertDay, pendingFollowUps } from "@/lib/server/data";
 import { DAY_FOCUS, dayPlanInstructions } from "@/lib/server/prompts";
 import { DayPlanSchema } from "@/lib/schemas";
 
@@ -23,6 +23,9 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/simulation
     const last = days[days.length - 1];
     const open = tasks.filter((t) => t.day_id === last.id && t.status !== "reviewed");
     if (open.length > 0) return Response.json({ error: "Finish today's tasks first." }, { status: 409 });
+    if (pendingFollowUps(tasks.filter((t) => t.day_id === last.id), submissions).length > 0) {
+      return Response.json({ error: `Answer ${sim.role.manager.name.split(" ")[0]}'s follow-up questions first.` }, { status: 409 });
+    }
     if (last.day_number >= 5) return Response.json({ error: "All five days are done. Finish the week." }, { status: 409 });
     next = last.day_number + 1;
   }

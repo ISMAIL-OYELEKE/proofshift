@@ -82,6 +82,7 @@ export function finalReviewInstructions(role: Role, seniority: Seniority) {
 Base everything on the evidence below: their submissions and the reviews they received. Be honest and specific; an employer will read this.
 Rate skills 1 to 5 where 3 means "meets expectations for a ${seniority}".
 Recommend free learning resources that really exist.
+Follow-up answers (typed without pasting, within 90 seconds) show whether they understand their own work: use them as evidence, and say so if an answer is vague or does not match the submission.
 Refer to the candidate by their first name or as "they". Never use he, she, his or her: you do not know their pronouns.
 The summary is your internal assessment with evidence. The reference is a separate paragraph for employers: do not repeat the summary's sentences in it.
 

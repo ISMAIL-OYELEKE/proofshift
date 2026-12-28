@@ -24,6 +24,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/tasks/[id]/
   const form = await request.formData().catch(() => null);
   if (!form) return bad("Invalid request");
   const content = String(form.get("content") ?? "").trim();
+  const int = (key: string, max: number) => Math.max(0, Math.min(max, Math.round(Number(form.get(key)) || 0)));
+  const signals = { activeSeconds: int("activeSeconds", 6 * 3600), typedChars: int("typedChars", 1_000_000), pastedChars: int("pastedChars", 1_000_000) };
   const rawFiles = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
 
   if (content.length > LIMITS.maxSubmissionChars) return bad(`Keep your answer under ${LIMITS.maxSubmissionChars.toLocaleString()} characters.`);
@@ -93,8 +95,8 @@ ${textFiles.join("\n\n")}`,
     });
     // Backstop: models can be generous with off-topic work, so cap it in code.
     const review = raw.addressesTask ? raw : { ...raw, score: Math.min(raw.score, 15), verdict: "needs_work" as const };
-    const row = await saveSubmission(user.id, task, previous.length + 1, content, review, uploads);
-    return Response.json({ submission: row });
+    const row = await saveSubmission(user.id, task, previous.length + 1, content, review, uploads, signals);
+    return Response.json({ submission: { id: row.id, score: row.score } });
   } catch (err) {
     console.error("review failed", err);
     return aiErrorResponse(err, "The review didn't go through. Your work wasn't lost: please submit again.");

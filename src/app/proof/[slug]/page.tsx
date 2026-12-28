@@ -5,7 +5,7 @@ import { CopyLinkButton } from "@/components/copy-link-button";
 import { Badge, Card, Logo, ScoreBadge } from "@/components/ui";
 import { getPublishedProof } from "@/lib/server/data";
 import { FileList } from "@/components/workspace/file-hand-in";
-import { revisionGrowth } from "@/lib/growth";
+import { describeSignals, revisionGrowth } from "@/lib/growth";
 import { formatCode, verificationCode } from "@/lib/server/proof";
 import type { ProofSnapshot } from "@/lib/schemas";
 
@@ -141,7 +141,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
 
       <Card className="mt-6">
         <h2 className="text-lg font-semibold">The work</h2>
-        <p className="mt-1 text-sm text-slate-500">Every task from the week. Click a task to read the candidate&apos;s own submission. Two scores (like 50 → 75) mean the task was revised once after the manager&apos;s feedback.</p>
+        <p className="mt-1 text-sm text-slate-500">Every task from the week. Click a task to read the candidate&apos;s own submission. Two scores (like 50 → 75) mean the task was revised once after the manager&apos;s feedback. Time on task and typed versus pasted text are recorded by the browser and shown as plain facts. After each review the manager asked a surprise question, answered within 90 seconds with pasting turned off.</p>
         <div className="mt-4 space-y-6">
           {s.days.map((d) => (
             <div key={d.day}>
@@ -168,10 +168,23 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
                       </summary>
                       <div className="border-t border-slate-200 p-3">
                         <p className="text-xs text-slate-500">Brief: {t.deliverable}</p>
+                        {t.signals && describeSignals(t.signals) && <p className="mt-1 text-xs text-slate-500">How it was made: {describeSignals(t.signals)}</p>}
                         {t.submission && (
                           <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm text-slate-700">{t.submission}</pre>
                         )}
                         {t.files && t.files.length > 0 && <FileList files={t.files} baseHref={`/proof/${proof.slug}/files`} />}
+                        {t.followUp && (
+                          <div className="mt-3 rounded-lg bg-amber-50 p-3">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Surprise follow-up from the manager</p>
+                            <p className="mt-1 text-sm font-medium">{t.followUp.question}</p>
+                            <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{t.followUp.answer ?? "Not answered"}</p>
+                            {t.followUp.seconds != null && (
+                              <p className="mt-1 text-xs text-slate-500">
+                                Typed in {t.followUp.seconds}s{t.followUp.seconds > 100 ? ", after the 90-second limit" : ""}, pasting turned off
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </details>
                   </li>

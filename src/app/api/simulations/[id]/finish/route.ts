@@ -2,7 +2,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
-import { completeSimulation, getBundle, insertProof } from "@/lib/server/data";
+import { completeSimulation, getBundle, insertProof, pendingFollowUps } from "@/lib/server/data";
 import { finalReviewInstructions } from "@/lib/server/prompts";
 import { newSlug, verificationCode } from "@/lib/server/proof";
 import { FinalReviewSchema, type ProofSnapshot } from "@/lib/schemas";
@@ -26,6 +26,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/simulations
   if (days.length < 5 || tasks.some((t) => t.status !== "reviewed")) {
     return Response.json({ error: "Finish all five days first." }, { status: 409 });
   }
+  if (pendingFollowUps(tasks, submissions).length > 0) {
+    return Response.json({ error: `Answer ${sim.role.manager.name.split(" ")[0]}'s follow-up questions first.` }, { status: 409 });
+  }
 
   const latest = (taskId: string) => submissions.filter((s) => s.task_id === taskId).at(-1);
   const evidence = days
@@ -36,7 +39,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/simulations
           const s = latest(t.id);
           const first = submissions.find((x) => x.task_id === t.id);
           const revisedNote = first && s && first.id !== s.id ? ` (revised after feedback, first attempt ${first.score ?? "n/a"})` : "";
-          return `- ${t.title} [${t.skills.join(", ")}]: score ${s?.score ?? "n/a"}${revisedNote}. Review: ${s?.review?.managerNote ?? ""} Worked: ${s?.review?.whatWorked.join("; ") ?? ""}. Improve: ${s?.review?.toImprove.join("; ") ?? ""}\n  Submission excerpt: ${(s?.content ?? "").slice(0, 600)}${s?.files?.length ? `\n  Files handed in: ${s.files.map((f) => f.name).join(", ")}` : ""}`;
+          return `- ${t.title} [${t.skills.join(", ")}]: score ${s?.score ?? "n/a"}${revisedNote}. Review: ${s?.review?.managerNote ?? ""} Worked: ${s?.review?.whatWorked.join("; ") ?? ""}. Improve: ${s?.review?.toImprove.join("; ") ?? ""}\n  Submission excerpt: ${(s?.content ?? "").slice(0, 600)}${s?.files?.length ? `\n  Files handed in: ${s.files.map((f) => f.name).join(", ")}` : ""}${s?.followup_answer ? `\n  Follow-up question: ${s.review?.followUpQuestion} Their answer (typed in ${s.followup_seconds}s, no pasting): ${s.followup_answer}` : ""}`;
         });
       return `Day ${d.day_number} (${d.focus}):\n${lines.join("\n")}`;
     })
@@ -77,7 +80,20 @@ export async function POST(request: Request, ctx: RouteContext<"/api/simulations
             const s = all.at(-1);
             const revisedFrom = all.length > 1 ? (all[0].score ?? null) : null;
             const files = (s?.files ?? []).map((f) => ({ id: f.id, name: f.name, mediaType: f.mediaType, size: f.size, sha256: f.sha256 }));
-            return { title: t.title, deliverable: t.deliverable, submission: s?.content ?? "", score: s?.score ?? null, revisedFrom, files, skillScores: s?.review?.skillScores ?? [] };
+            const followUp = s?.review?.followUpQuestion
+              ? { question: s.review.followUpQuestion, answer: s.followup_answer ?? null, seconds: s.followup_seconds ?? null }
+              : null;
+            return {
+              title: t.title,
+              deliverable: t.deliverable,
+              submission: s?.content ?? "",
+              score: s?.score ?? null,
+              revisedFrom,
+              files,
+              signals: s?.signals ?? null,
+              followUp,
+              skillScores: s?.review?.skillScores ?? [],
+            };
           }),
       })),
       finalReview,

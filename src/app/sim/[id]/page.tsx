@@ -12,11 +12,16 @@ export default async function SimulationPage({ params }: PageProps<"/sim/[id]">)
   const { id } = await params;
   const bundle = await getBundle(user.id, id);
   if (!bundle) notFound();
+  // Follow-up questions are a surprise: the browser only gets the text once the
+  // candidate opens the question and the server has started its timer.
+  const submissions = bundle.submissions.map((s) =>
+    s.review?.followUpQuestion && !s.followup_started_at ? { ...s, review: { ...s.review, followUpQuestion: "pending" } } : s,
+  );
 
   return (
     <>
       <SiteHeader />
-      <Workspace bundle={bundle} defaultName={user.name ?? ""} />
+      <Workspace bundle={{ ...bundle, submissions }} defaultName={user.name ?? ""} />
     </>
   );
 }

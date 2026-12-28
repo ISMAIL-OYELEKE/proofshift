@@ -73,6 +73,11 @@ export const ReviewSchema = z.object({
   whatWorked: z.array(z.string()).min(1).max(3),
   toImprove: z.array(z.string()).min(1).max(3),
   managerNote: z.string().describe("Two to four sentences from the manager, direct and specific, as a real manager would write"),
+  followUpQuestion: z
+    .string()
+    .describe(
+      "One short question about a specific choice, number or claim in THEIR submission that only the person who did the work could answer in two or three sentences, such as why they chose something or what they would check next. Not a request to redo the task.",
+    ),
 });
 export type Review = z.infer<typeof ReviewSchema>;
 
@@ -114,6 +119,10 @@ export type ProofSnapshot = {
       score: number | null;
       /** Score of the first attempt when the task was revised, else null. Missing on older proofs. */
       revisedFrom?: number | null;
+      /** Browser signals for the final attempt. Missing on older proofs. */
+      signals?: WorkSignals | null;
+      /** The manager's surprise follow-up question and the timed answer. Missing on older proofs. */
+      followUp?: { question: string; answer: string | null; seconds: number | null } | null;
       /** Files handed in with the final attempt, with hashes so the proof covers them. Missing on older proofs. */
       files?: { id: string; name: string; mediaType: string; size: number; sha256: string }[];
       skillScores: Review["skillScores"];
@@ -121,3 +130,5 @@ export type ProofSnapshot = {
   }[];
   finalReview: FinalReview;
 };
+
+export type WorkSignals = { activeSeconds: number; typedChars: number; pastedChars: number };

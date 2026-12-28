@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { db } from "./db";
 import type { FileKind, FileMeta } from "@/lib/files";
-import type { DayPlan, FinalReview, Review, Role, Seniority } from "@/lib/schemas";
+import type { DayPlan, FinalReview, Review, Role, Seniority, WorkSignals } from "@/lib/schemas";
 import { joinScenario } from "@/lib/task-data";
 
 export type SimulationRow = {
@@ -38,6 +38,10 @@ export type SubmissionRow = {
   review: Review | null;
   score: number | null;
   files: FileMeta[];
+  signals: WorkSignals | null;
+  followup_started_at: string | null;
+  followup_answer: string | null;
+  followup_seconds: number | null;
   created_at: string;
 };
 export type UploadedFile = { name: string; mediaType: string; kind: FileKind; bytes: Uint8Array };
@@ -140,6 +144,7 @@ export async function saveSubmission(
   content: string,
   review: Review,
   uploads: UploadedFile[] = [],
+  signals: WorkSignals | null = null,
 ) {
   const files: (FileMeta & { data: string })[] = uploads.map((f) => {
     const buf = Buffer.from(f.bytes);
@@ -156,7 +161,7 @@ export async function saveSubmission(
   const meta: FileMeta[] = files.map(({ data: _data, ...m }) => m);
   const res = await db()
     .from("submissions")
-    .insert({ owner_id: userId, simulation_id: task.simulation_id, task_id: task.id, attempt, content, review, score: review.score, files: meta })
+    .insert({ owner_id: userId, simulation_id: task.simulation_id, task_id: task.id, attempt, content, review, score: review.score, files: meta, signals })
     .select("*")
     .single();
   const row = check(res, "save submission") as SubmissionRow;
@@ -220,4 +225,39 @@ export type StoredFile = { id: string; submission_id: string; owner_id: string; 
 export async function getSubmissionFile(fileId: string) {
   const res = await db().from("submission_files").select("id, submission_id, owner_id, name, media_type, sha256, data").eq("id", fileId).maybeSingle();
   return check(res, "load file") as StoredFile | null;
+}
+
+export async function getSubmission(userId: string, submissionId: string) {
+  const res = await db().from("submissions").select("*").eq("id", submissionId).eq("owner_id", userId).maybeSingle();
+  return check(res, "load submission") as (SubmissionRow & { simulation_id: string }) | null;
+}
+
+export async function startFollowUp(userId: string, submissionId: string) {
+  const res = await db()
+    .from("submissions")
+    .update({ followup_started_at: new Date().toISOString() })
+    .eq("id", submissionId)
+    .eq("owner_id", userId)
+    .is("followup_started_at", null)
+    .select("followup_started_at");
+  return check(res, "start follow-up") as { followup_started_at: string }[];
+}
+
+export async function answerFollowUp(userId: string, submissionId: string, answer: string, seconds: number) {
+  const res = await db()
+    .from("submissions")
+    .update({ followup_answer: answer, followup_seconds: seconds })
+    .eq("id", submissionId)
+    .eq("owner_id", userId)
+    .is("followup_answer", null)
+    .select("id");
+  return check(res, "save follow-up") as { id: string }[];
+}
+
+/** Tasks whose latest attempt still has an unanswered follow-up question. */
+export function pendingFollowUps(tasks: Pick<TaskRow, "id">[], submissions: SubmissionRow[]) {
+  return tasks.filter((t) => {
+    const last = submissions.filter((s) => s.task_id === t.id).at(-1);
+    return !!last?.review?.followUpQuestion && last.followup_answer == null;
+  });
 }
