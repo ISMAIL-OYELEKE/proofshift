@@ -58,6 +58,16 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
     }
   }
 
+  // Browser back can restore an old copy of this page (e.g. from before the
+  // week was finished). Re-fetch so closed tasks never look open again.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) router.refresh();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [router]);
+
   // A brand-new simulation has no days yet: plan Day 1 straight away.
   useEffect(() => {
     if (days.length === 0 && !started.current) {
@@ -214,6 +224,8 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
                 task={task}
                 managerName={role.manager.name}
                 closed={sim.status === "completed"}
+                dayNumber={current.day.day_number}
+                onSubmitted={() => setTaskId(task.id)}
                 submissions={submissions.filter((s) => s.task_id === task.id)}
                 messages={messages.filter((m) => m.task_id === task.id)}
               />

@@ -22,6 +22,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/tasks/[id]/
   if (!task) return Response.json({ error: "Task not found." }, { status: 404 });
   const sim = await getSimulation(user.id, task.simulation_id);
   if (!sim) return Response.json({ error: "Simulation not found." }, { status: 404 });
+  if (sim.status === "completed") return Response.json({ error: "This week is closed." }, { status: 409 });
 
   const history = await listMessages(user.id, task.id);
   if (history.filter((m) => m.sender === "user").length >= LIMITS.chatMessagesPerTask) {

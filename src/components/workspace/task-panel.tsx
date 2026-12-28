@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { MessageRow, SubmissionRow, TaskRow } from "@/lib/server/data";
 import { Badge, Button, Card, ScoreBadge, Spinner } from "../ui";
 import { ManagerChat } from "./manager-chat";
@@ -14,16 +14,34 @@ export function TaskPanel({
   closed,
   submissions,
   messages,
+  dayNumber,
+  onSubmitted,
 }: {
   task: TaskRow;
   managerName: string;
   closed: boolean;
+  dayNumber: number;
+  onSubmitted: () => void;
   submissions: SubmissionRow[];
   messages: MessageRow[];
 }) {
   const router = useRouter();
   const latest = submissions.at(-1);
-  const [draft, setDraft] = useState("");
+  const draftKey = `proofshift:draft:${task.id}`;
+  const [draft, setDraftState] = useState("");
+  // Unsent work is kept in this browser per task, so switching tasks or
+  // refreshing never loses it. Cleared only after a successful submit.
+  useEffect(() => {
+    const saved = window.localStorage.getItem(draftKey);
+    // Read after mount so the server and first client render match.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (saved) setDraftState(saved);
+  }, [draftKey]);
+  function setDraft(value: string) {
+    setDraftState(value);
+    if (value) window.localStorage.setItem(draftKey, value);
+    else window.localStorage.removeItem(draftKey);
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canSubmit = !closed && submissions.length < MAX_ATTEMPTS;
@@ -40,6 +58,7 @@ export function TaskPanel({
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? "Something went wrong.");
       setDraft("");
+      onSubmitted();
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -50,6 +69,11 @@ export function TaskPanel({
 
   return (
     <div className="space-y-6">
+      <div className="sticky top-0 z-10 -my-3 bg-slate-50/95 py-3 backdrop-blur">
+        <p className="truncate text-sm text-slate-600">
+          Day {dayNumber} · Working on <span className="font-semibold text-ink">{task.title}</span>
+        </p>
+      </div>
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h2 className="text-xl font-bold tracking-tight">{task.title}</h2>
@@ -91,7 +115,7 @@ export function TaskPanel({
       {canSubmit && (
         <Card>
           <label htmlFor={`draft-${task.id}`} className="text-sm font-semibold">
-            {latest ? "Revise and resubmit (one revision allowed)" : "Your work"}
+            {latest ? `Revise and resubmit: ${task.title} (one revision allowed)` : `Your answer: ${task.title}`}
           </label>
           <textarea
             id={`draft-${task.id}`}
@@ -117,7 +141,7 @@ export function TaskPanel({
         </Card>
       )}
 
-      <ManagerChat taskId={task.id} managerName={managerName} initial={messages} disabled={closed} />
+      {!closed && <ManagerChat taskId={task.id} managerName={managerName} initial={messages} disabled={closed} />}
     </div>
   );
 }
