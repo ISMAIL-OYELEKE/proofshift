@@ -30,7 +30,7 @@ Score growth from Day 1 to Day 5 is tracked and shown on the proof page, so impr
 | Hosting | AWS Amplify (Gen 3) on the free Basic plan, CDN + managed HTTPS |
 | Sign-in | Amplify managed sign-in, email and password |
 | Database | Amplify managed PostgreSQL + Data API, row level security |
-| AI | Amazon Bedrock (Anthropic Claude Haiku 4.5) through an Amplify integration, Vercel AI SDK |
+| AI | Amazon Bedrock (Amazon Nova Pro) through an Amplify integration, Vercel AI SDK |
 
 **Trust model.** Users can only *read* their own rows (row level security). Every write, including every AI score and the proof page itself, happens in server routes with the service role after the server has checked the signed-in user. Nobody can edit their own review through the API. Each proof stores a SHA-256 verification code of its contents, and the public page recomputes it to show whether the record is unchanged.
 
@@ -61,7 +61,7 @@ For the AI locally, sign in with `aws login` and set the model and region:
 
 ```bash
 export BEDROCK_REGION=eu-west-1
-export AI_MODEL_ID=eu.anthropic.claude-haiku-4-5-20251001-v1:0
+export AI_MODEL_ID=eu.amazon.nova-pro-v1:0
 ```
 
 ## Deploy
@@ -74,7 +74,7 @@ aws amplifygen3 deploy --env production                  # production
 
 ## Running cost
 
-Amplify's Basic plan is $0 and pauses instead of billing. The only cost is Amazon Bedrock: roughly $0.25 per full simulated week on Claude Haiku 4.5. Each user can start 3 simulations a day, which caps spend.
+Amplify's Basic plan is $0 and pauses instead of billing. The only cost is Amazon Bedrock: roughly $0.10 per full simulated week on Amazon Nova Pro. Each user can start 3 simulations a day, which caps spend.
 
 ## License
 

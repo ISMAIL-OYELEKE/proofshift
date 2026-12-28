@@ -10,7 +10,7 @@ const bedrock = createAmazonBedrock({
   credentialProvider: fromNodeProviderChain(),
 });
 
-export const MODEL_ID = process.env.BEDROCK_MODEL_ID ?? process.env.AI_MODEL_ID ?? "eu.anthropic.claude-haiku-4-5-20251001-v1:0";
+export const MODEL_ID = process.env.BEDROCK_MODEL_ID ?? process.env.AI_MODEL_ID ?? "eu.amazon.nova-pro-v1:0";
 
 // AI_MOCK=1 switches to test mode: sample answers, no Bedrock calls.
 export const TEST_MODE = process.env.AI_MOCK === "1";
