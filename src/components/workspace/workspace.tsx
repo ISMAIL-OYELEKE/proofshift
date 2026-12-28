@@ -6,6 +6,7 @@ import type { Bundle } from "@/lib/server/data";
 import { Badge, Button, ButtonLink, Card, ScoreBadge, Spinner, cx } from "../ui";
 import { TaskPanel } from "./task-panel";
 import { FinishWeek } from "./finish-week";
+import { revisionGrowth } from "@/lib/growth";
 
 async function post(url: string, body?: unknown) {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
@@ -77,8 +78,12 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [days.length]);
 
-  const first = dayStats.find((d) => d.avg != null)?.avg ?? null;
-  const latest = [...dayStats].reverse().find((d) => d.avg != null)?.avg ?? null;
+  const growth = revisionGrowth(
+    tasks.map((t) => {
+      const all = submissions.filter((s) => s.task_id === t.id);
+      return { revisedFrom: all.length > 1 ? (all[0].score ?? null) : null, score: all.at(-1)?.score ?? null };
+    }),
+  );
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
@@ -96,15 +101,17 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
             {role.companyIsFictional ? " (simulated)" : ""} · {role.location} · Manager: {role.manager.name}, {role.manager.title}
           </p>
         </div>
-        {first != null && latest != null && dayStats.filter((d) => d.avg != null).length > 1 && (
+        {growth && (
           <Card className="!p-4">
-            <p className="text-xs font-medium text-slate-500">Score growth this week</p>
+            <p className="text-xs font-medium text-slate-500">Growth after feedback</p>
             <p className="mt-1 text-lg font-bold">
-              {first} → {latest}{" "}
-              <span className={latest >= first ? "text-brand-700" : "text-rose-600"}>
-                ({latest >= first ? "+" : ""}
-                {latest - first})
+              <span className={growth.gain >= 0 ? "text-brand-700" : "text-rose-600"}>
+                {growth.gain >= 0 ? "+" : ""}
+                {growth.gain} points
               </span>
+            </p>
+            <p className="text-xs text-slate-500">
+              average on {growth.count} revised task{growth.count === 1 ? "" : "s"}
             </p>
           </Card>
         )}

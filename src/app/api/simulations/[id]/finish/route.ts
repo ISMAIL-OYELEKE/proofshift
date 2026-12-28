@@ -34,7 +34,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/simulations
         .filter((t) => t.day_id === d.id)
         .map((t) => {
           const s = latest(t.id);
-          return `- ${t.title} [${t.skills.join(", ")}]: score ${s?.score ?? "n/a"}. Review: ${s?.review?.managerNote ?? ""} Worked: ${s?.review?.whatWorked.join("; ") ?? ""}. Improve: ${s?.review?.toImprove.join("; ") ?? ""}\n  Submission excerpt: ${(s?.content ?? "").slice(0, 600)}`;
+          const first = submissions.find((x) => x.task_id === t.id);
+          const revisedNote = first && s && first.id !== s.id ? ` (revised after feedback, first attempt ${first.score ?? "n/a"})` : "";
+          return `- ${t.title} [${t.skills.join(", ")}]: score ${s?.score ?? "n/a"}${revisedNote}. Review: ${s?.review?.managerNote ?? ""} Worked: ${s?.review?.whatWorked.join("; ") ?? ""}. Improve: ${s?.review?.toImprove.join("; ") ?? ""}\n  Submission excerpt: ${(s?.content ?? "").slice(0, 600)}`;
         });
       return `Day ${d.day_number} (${d.focus}):\n${lines.join("\n")}`;
     })
@@ -71,8 +73,10 @@ export async function POST(request: Request, ctx: RouteContext<"/api/simulations
         tasks: tasks
           .filter((t) => t.day_id === d.id)
           .map((t) => {
-            const s = latest(t.id);
-            return { title: t.title, deliverable: t.deliverable, submission: s?.content ?? "", score: s?.score ?? null, skillScores: s?.review?.skillScores ?? [] };
+            const all = submissions.filter((x) => x.task_id === t.id);
+            const s = all.at(-1);
+            const revisedFrom = all.length > 1 ? (all[0].score ?? null) : null;
+            return { title: t.title, deliverable: t.deliverable, submission: s?.content ?? "", score: s?.score ?? null, revisedFrom, skillScores: s?.review?.skillScores ?? [] };
           }),
       })),
       finalReview,

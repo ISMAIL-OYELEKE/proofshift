@@ -102,7 +102,15 @@ export type ProofSnapshot = {
   days: {
     day: number;
     focus: string;
-    tasks: { title: string; deliverable: string; submission: string; score: number | null; skillScores: Review["skillScores"] }[];
+    tasks: {
+      title: string;
+      deliverable: string;
+      submission: string;
+      score: number | null;
+      /** Score of the first attempt when the task was revised, else null. Missing on older proofs. */
+      revisedFrom?: number | null;
+      skillScores: Review["skillScores"];
+    }[];
   }[];
   finalReview: FinalReview;
 };

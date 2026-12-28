@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { Badge, Card, Logo, ScoreBadge } from "@/components/ui";
 import { getPublishedProof } from "@/lib/server/data";
+import { revisionGrowth } from "@/lib/growth";
 import { formatCode, verificationCode } from "@/lib/server/proof";
 import type { ProofSnapshot } from "@/lib/schemas";
 
@@ -30,12 +31,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
   const { proof, snapshot: s, intact } = data;
   const fr = s.finalReview;
 
-  const dayAverages = s.days.map((d) => {
-    const scores = d.tasks.map((t) => t.score).filter((n): n is number => n != null);
-    return { day: d.day, avg: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null };
-  });
-  const firstAvg = dayAverages.find((d) => d.avg != null)?.avg ?? null;
-  const lastAvg = [...dayAverages].reverse().find((d) => d.avg != null)?.avg ?? null;
+  const growth = revisionGrowth(s.days.flatMap((d) => d.tasks.map((t) => ({ revisedFrom: t.revisedFrom ?? null, score: t.score }))));
   const issued = new Date(s.issuedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
   return (
@@ -68,20 +64,22 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
             <p className="mt-1 text-xl font-bold">{s.averageScore}/100</p>
           </div>
           <div className="rounded-xl bg-slate-50 p-4">
-            <p className="text-xs font-medium text-slate-500">Growth, Day 1 to Day 5</p>
-            <p className="mt-1 text-xl font-bold">
-              {firstAvg != null && lastAvg != null ? (
-                <>
-                  {firstAvg} → {lastAvg}{" "}
-                  <span className={lastAvg >= firstAvg ? "text-brand-700" : "text-rose-600"}>
-                    ({lastAvg >= firstAvg ? "+" : ""}
-                    {lastAvg - firstAvg})
+            <p className="text-xs font-medium text-slate-500">Growth after feedback</p>
+            {growth ? (
+              <>
+                <p className="mt-1 text-xl font-bold">
+                  <span className={growth.gain >= 0 ? "text-brand-700" : "text-rose-600"}>
+                    {growth.gain >= 0 ? "+" : ""}
+                    {growth.gain} points
                   </span>
-                </>
-              ) : (
-                "n/a"
-              )}
-            </p>
+                </p>
+                <p className="text-xs text-slate-500">
+                  average on {growth.count} revised task{growth.count === 1 ? "" : "s"}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1 text-xl font-bold">No revisions</p>
+            )}
           </div>
         </div>
 
@@ -101,8 +99,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
         <p className="mt-1 text-sm text-slate-500">
           {s.role.managerName}, {s.role.managerTitle} (AI manager persona)
         </p>
-        <p className="mt-4 text-slate-700">{fr.summary}</p>
-        <blockquote className="mt-4 border-l-4 border-brand-500 pl-4 text-slate-700 italic">{fr.reference}</blockquote>
+        <blockquote className="mt-4 border-l-4 border-brand-500 pl-4 text-slate-700">{fr.reference}</blockquote>
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">Strengths</p>
@@ -143,7 +140,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
 
       <Card className="mt-6">
         <h2 className="text-lg font-semibold">The work</h2>
-        <p className="mt-1 text-sm text-slate-500">Every task from the week. Click a task to read the candidate&apos;s own submission.</p>
+        <p className="mt-1 text-sm text-slate-500">Every task from the week. Click a task to read the candidate&apos;s own submission. Two scores (like 50 → 75) mean the task was revised once after the manager&apos;s feedback.</p>
         <div className="mt-4 space-y-6">
           {s.days.map((d) => (
             <div key={d.day}>
@@ -157,6 +154,11 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3">
                         <span className="text-sm font-medium">{t.title}</span>
                         <span className="flex shrink-0 items-center gap-2">
+                          {t.revisedFrom != null && (
+                            <span className="text-xs text-slate-500" title="First attempt, then revised after the manager's feedback">
+                              {t.revisedFrom} →
+                            </span>
+                          )}
                           <ScoreBadge score={t.score} />
                           <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="size-4 text-slate-400 transition-transform group-open:rotate-180">
                             <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
