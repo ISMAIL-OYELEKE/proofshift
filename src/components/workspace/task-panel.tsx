@@ -217,7 +217,7 @@ export function TaskPanel({
               saveSignals();
             }}
             rows={10}
-            placeholder={latest ? "Use the feedback above to improve your answer…" : "Write your answer here, or attach your work below (drag it in or paste a screenshot) and add a short note…"}
+            placeholder={latest ? "Hand in your full answer again with the feedback applied. It replaces your first answer, so a short note about what you changed is not enough…" : "Write your answer here, or attach your work below (drag it in or paste a screenshot) and add a short note…"}
             onKeyDown={(e) => {
               // Ctrl or Cmd + Enter hands the work in.
               if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && ready && !busy) {

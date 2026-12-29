@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FOLLOWUP_FAIL_CAP, capRating, cappedScore, obviouslyEmpty, ratingCeiling, skillLevelsFromTasks } from "../src/lib/followup.ts";
 import { countedAttempt, describeSignals, revisionGrowth } from "../src/lib/growth.ts";
-import { cleanMaterial, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
+import { cleanMaterial, isFillTitle, isNoteRevision, repeatedShare, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
 import { filterHitMessage, findFilterHit } from "../src/lib/host-filter.ts";
 import { classifyFile, isGradable } from "../src/lib/files.ts";
 import { dropRepeats, looksLikeCsv, joinScenario, repeatsEarlier, splitScenario } from "../src/lib/task-data.ts";
@@ -147,18 +147,44 @@ test("a task that repeats an earlier one is dropped when the day stays full enou
   assert.equal(dropRepeats(day.slice(0, 2), ["Code Review"]).length, 2);
 });
 
-test("the week plan never keeps two tasks of the same kind", () => {
+test("a repeated activity is swapped for a new one, so the week keeps its length", () => {
   const t = (title: string, kind: WeekPlan[number]["tasks"][number]["kind"]) => ({ title, kind, brief: "", skills: ["SQL"] });
-  const plan = tidyWeekPlan([
-    { day: 1, tasks: [t("Intro note", "introduce"), t("Fix booking bug", "fix")] },
-    { day: 2, tasks: [t("Review Kayode's PR", "review"), t("Build reminders", "build")] },
-    { day: 3, tasks: [t("Review Fatima's PR", "review"), t("Estimate the work", "plan")] },
-    { day: 4, tasks: [t("Fix another bug", "fix")] },
-    { day: 5, tasks: [t("Release note", "document"), t("Week summary", "summarise")] },
-  ]);
-  assert.deepEqual(plan?.[2].tasks.map((x) => x.title), ["Estimate the work"]);
-  assert.equal(plan?.[3].tasks.length, 1);
+  const plan = tidyWeekPlan(
+    [
+      { day: 1, tasks: [t("Intro note", "introduce"), t("Reply to a customer", "communicate")] },
+      { day: 2, tasks: [t("Log tickets", "document"), t("Reply to another customer", "communicate")] },
+      { day: 3, tasks: [t("Fix the late deliveries", "fix"), t("Improve the template", "improve")] },
+      { day: 4, tasks: [t("Prioritise the queue", "prioritise")] },
+      { day: 5, tasks: [t("Week summary", "summarise")] },
+    ],
+    ["SQL", "Empathy"],
+  )!;
+  assert.deepEqual(plan.map((d) => d.tasks.length), [2, 2, 2, 2, 2]);
+  const kinds = plan.flatMap((d) => d.tasks.map((x) => x.kind));
+  assert.equal(new Set(kinds).size, kinds.length);
+  assert.deepEqual(plan[1].tasks.map((x) => x.kind), ["document", "review"]);
+  assert.equal(isFillTitle(plan[1].tasks[1].title), true);
+  assert.deepEqual(plan[3].tasks[1].skills, ["Empathy"]);
+  assert.equal(plan[4].tasks.at(-1)?.kind, "summarise");
+  assert.equal(isFillTitle(plan[0].tasks[0].title) || isFillTitle(plan[2].tasks[0].title), false);
   assert.equal(tidyWeekPlan([{ day: 1, tasks: [t("Only day", "build")] }]), undefined);
+});
+
+test("material that only repeats the task text counts as empty", () => {
+  const scenario = "You have received three customer issues. 1. Customer A reports that their order has not arrived despite the tracking showing it was delivered. 2. Customer B is complaining about the quality of the delivered groceries, stating that some items were damaged.";
+  const copied = "Customer Issue 1: 'Customer A reports that their order has not arrived despite the tracking showing it was delivered.'\nCustomer Issue 2: 'Customer B is complaining about the quality of the delivered groceries, stating that some items were damaged.'";
+  const real = "ticket,customer,order,placed,issue\n4411,Bola Ade,SR-20931,2026-12-27 09:14,Marked delivered 12:40 but nothing at the gate\n4412,Chidi Okeke,SR-20944,2026-12-27 10:02,Two cartons of eggs crushed\n4413,Amina Bello,SR-20951,2026-12-28 08:30,No confirmation email after card was charged";
+  assert.ok(repeatedShare(copied, scenario) > 0.6);
+  assert.equal(thinMaterial(copied, scenario), true);
+  assert.equal(thinMaterial(real, scenario), false);
+});
+
+test("a one-line note is not a revision", () => {
+  const first = "x".repeat(1200);
+  assert.equal(isNoteRevision(first, "Added a line saying we are fixing the cause.", false), true);
+  assert.equal(isNoteRevision(first, "y".repeat(1100), false), false);
+  assert.equal(isNoteRevision(first, "See the attached file.", true), false);
+  assert.equal(isNoteRevision("Short first answer.", "Shorter.", false), false);
 });
 
 test("task material is cleaned and empty material is spotted", () => {

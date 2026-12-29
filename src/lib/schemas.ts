@@ -166,32 +166,87 @@ const upTo = <T>(list: T[], n: number) => list.slice(0, n);
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number.isFinite(n) ? n : lo)));
 
 export function tidyRole(r: Role): Role {
-  return { ...r, team: upTo(r.team, 3), tools: upTo(r.tools, 8), skills: upTo(r.skills, 6), weekPlan: r.weekPlan ? tidyWeekPlan(r.weekPlan) : undefined };
+  return { ...r, team: upTo(r.team, 3), tools: upTo(r.tools, 8), skills: upTo(r.skills, 6), weekPlan: r.weekPlan ? tidyWeekPlan(r.weekPlan, upTo(r.skills, 6).map((k) => k.name)) : undefined };
 }
 
 const kindKey = (kind: string) => kind.toLowerCase().replace(/[^a-z ]/g, "").replace(/s\b/g, "").trim();
 
+type Activity = (typeof ACTIVITIES)[number];
+/** Activities that can stand in for a repeated or missing task, most useful first. Never the first-day intro or the summary. */
+const FILL_ORDER: Activity[] = ["review", "analyse", "fix", "design", "plan", "test", "improve", "document", "communicate", "prioritise", "build"];
+/** Working titles for stand-in tasks. The manager writes the real title when the day is written. */
+export const FILL_TITLES: Record<Activity, string> = {
+  introduce: "Introduce the team",
+  build: "Produce a new piece of work",
+  fix: "Find and fix a fault",
+  review: "Review a colleague's work",
+  test: "Check a piece of work",
+  analyse: "Analyse the figures",
+  improve: "Improve an existing piece",
+  plan: "Plan a piece of work",
+  design: "Choose an approach",
+  document: "Write a how-to note",
+  communicate: "Explain a change",
+  prioritise: "Decide what comes first",
+  summarise: "Week summary",
+};
+export const isFillTitle = (title: string) => Object.values(FILL_TITLES).includes(title);
+const MIN_TASKS_PER_DAY = 2;
+
 /**
- * Keeps the plan to five days of at most three tasks, and removes a task whose
- * kind of work was already used earlier in the week, as long as its day keeps
- * at least one task. Returns undefined when the plan is unusable, so the week
- * falls back to planning day by day.
+ * Keeps the plan to five days of two or three tasks, each a different
+ * activity. A task whose activity was already used earlier in the week is
+ * swapped for an activity the week has not had yet, and a day that is short
+ * gets one added, so removing repeats never shortens the week. Returns
+ * undefined when the plan is unusable, so the week falls back to planning day
+ * by day.
  */
-export function tidyWeekPlan(plan: WeekPlan): WeekPlan | undefined {
+export function tidyWeekPlan(plan: WeekPlan, roleSkills: string[] = []): WeekPlan | undefined {
+  const source = [1, 2, 3, 4, 5].map((n) => upTo(plan.find((d) => Math.round(d.day) === n)?.tasks ?? [], 3));
+  if (source.some((tasks) => tasks.length === 0)) return undefined;
+
   const seen = new Set<string>();
-  const days = [1, 2, 3, 4, 5].map((n) => {
-    const tasks = upTo(plan.find((d) => Math.round(d.day) === n)?.tasks ?? [], 3);
-    const kept: typeof tasks = [];
-    tasks.forEach((t, i) => {
+  // An activity the plan uses somewhere is left for that task; stand-ins take the ones it never used.
+  const planned = new Set(source.flat().map((t) => kindKey(t.kind)));
+  const spare = FILL_ORDER.filter((k) => !planned.has(k));
+  const skillUse = new Map<string, number>(roleSkills.map((s) => [s, 0]));
+  const count = (skills: string[]) => skills.forEach((s) => skillUse.set(s, (skillUse.get(s) ?? 0) + 1));
+  const leastUsed = () => [...skillUse].sort((a, b) => a[1] - b[1]).slice(0, 1).map(([s]) => s);
+  const standIn = (skills: string[]) => {
+    const kind = spare.shift();
+    if (!kind) return null;
+    seen.add(kind);
+    const chosen = skills.length ? skills : leastUsed();
+    count(chosen);
+    return { title: FILL_TITLES[kind], kind, brief: `New work for today: ${ACTIVITY_MEANING[kind]}.`, skills: chosen };
+  };
+
+  return source.map((tasks, i) => {
+    const kept: WeekPlan[number]["tasks"] = [];
+    for (const t of tasks) {
       const key = kindKey(t.kind);
-      const mustKeep = kept.length === 0 && i === tasks.length - 1;
-      if (seen.has(key) && !mustKeep) return;
+      const skills = upTo(t.skills, 3);
+      if (seen.has(key)) {
+        const swap = standIn(skills);
+        if (swap) kept.push(swap);
+        continue;
+      }
       seen.add(key);
-      kept.push({ ...t, skills: upTo(t.skills, 3) });
-    });
-    return { day: n, tasks: kept };
+      count(skills);
+      kept.push({ ...t, skills });
+    }
+    while (kept.length < MIN_TASKS_PER_DAY) {
+      const extra = standIn([]);
+      if (!extra) break;
+      // On the last day the summary stays last.
+      const last = kept.at(-1);
+      if (last && kindKey(last.kind) === "summarise") kept.splice(kept.length - 1, 0, extra);
+      else kept.push(extra);
+    }
+    // Every activity is used up and the day would be empty: keep the repeat rather than lose the day.
+    if (kept.length === 0) kept.push({ ...tasks[0], skills: upTo(tasks[0].skills, 3) });
+    return { day: i + 1, tasks: kept };
   });
-  return days.every((d) => d.tasks.length > 0) ? days : undefined;
 }
 
 /** Tidies task material: real line breaks, and no "CSV data: '...'" wrapper around a table. */
@@ -202,10 +257,48 @@ export function cleanMaterial(data: string) {
   return d;
 }
 
-/** True when a task has no real material to work from. */
-export function thinMaterial(data: string) {
+const words = (text: string) => text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+const RUN = 4;
+
+/**
+ * Share of the material that is only the task text again, from 0 to 1,
+ * measured in runs of four words. "Customer A reports..." in the brief and
+ * the same sentence under the material gives the person nothing to work from.
+ */
+export function repeatedShare(data: string, scenario: string) {
+  const d = words(data);
+  if (d.length < RUN) return 0;
+  const s = words(scenario);
+  const inScenario = new Set<string>();
+  for (let i = 0; i + RUN <= s.length; i++) inScenario.add(s.slice(i, i + RUN).join(" "));
+  let hits = 0;
+  const total = d.length - RUN + 1;
+  for (let i = 0; i < total; i++) if (inScenario.has(d.slice(i, i + RUN).join(" "))) hits++;
+  return hits / total;
+}
+
+/** True when a task has no real material to work from, or the material only repeats the task text. */
+export function thinMaterial(data: string, scenario = "") {
   const d = data.trim();
-  return d.length < 60 || (/https?:\/\//i.test(d) && d.length < 500) || /^(no|none|n\/a|not)\b[^\n]{0,80}$/i.test(d) || /\[(included|attached|see|refer)[^\]]*\]/i.test(d);
+  return (
+    d.length < 60 ||
+    (/https?:\/\//i.test(d) && d.length < 500) ||
+    /^(no|none|n\/a|not)\b[^\n]{0,80}$/i.test(d) ||
+    /\[(included|attached|see|refer)[^\]]*\]/i.test(d) ||
+    repeatedShare(d, scenario) > 0.6
+  );
+}
+
+/**
+ * A revision replaces the first answer, so it has to be the whole answer
+ * again. One that is a fraction of the first answer's length, with no files,
+ * is a note about changes, not the work.
+ */
+export const NOTE_REVISION_CAP = 50;
+export function isNoteRevision(firstAnswer: string, revision: string, hasFiles: boolean) {
+  const first = firstAnswer.trim().length;
+  const next = revision.trim().length;
+  return !hasFiles && first >= 400 && next < first * 0.4;
 }
 
 export function tidyDayPlan(p: DayPlan): DayPlan {
