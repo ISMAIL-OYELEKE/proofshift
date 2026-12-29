@@ -7,8 +7,8 @@ import { Button, Card, Spinner, cx } from "./ui";
 
 const levels: { value: Seniority; label: string; hint: string }[] = [
   { value: "intern", label: "Intern", hint: "Still studying or NYSC" },
-  { value: "graduate", label: "Graduate", hint: "0–1 year" },
-  { value: "junior", label: "Junior", hint: "1–2 years" },
+  { value: "graduate", label: "Graduate", hint: "0 to 1 year" },
+  { value: "junior", label: "Junior", hint: "1 to 2 years" },
 ];
 
 const SETUP_STEPS = ["Reading the ad…", "Setting up your company…", "Choosing your manager and team…", "Planning your first morning…"];
@@ -51,7 +51,7 @@ export function NewSimulationForm() {
   return (
     <div className="rise mt-8 space-y-5">
       <Card>
-        <div className="inline-flex rounded-full bg-slate-100 p-1 text-sm font-medium">
+        <div className="inline-flex rounded-lg bg-slate-100 p-1 text-sm font-medium">
           {(
             [
               ["ad", "Paste a job ad"],
@@ -65,7 +65,7 @@ export function NewSimulationForm() {
                 setMode(value);
                 setJobAd("");
               }}
-              className={cx("rounded-full px-4 py-2 transition", mode === value ? "bg-ink text-white shadow-sm" : "text-slate-600 hover:text-ink")}
+              className={cx("rounded-lg px-4 py-2 transition", mode === value ? "bg-ink text-white" : "text-slate-600 hover:text-ink")}
             >
               {label}
             </button>
@@ -96,7 +96,7 @@ export function NewSimulationForm() {
                       setJobAd(s.text);
                       setSeniority(s.seniority);
                     }}
-                    className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-lime hover:text-ink"
+                    className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-lime hover:text-ink"
                   >
                     {s.label}
                   </button>

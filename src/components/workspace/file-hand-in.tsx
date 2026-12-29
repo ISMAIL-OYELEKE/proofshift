@@ -60,7 +60,7 @@ export function FilePicker({ files, onAdd, onRemove }: { files: File[]; onAdd: (
           type="button"
           disabled={full}
           onClick={() => input.current?.click()}
-          className="rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition hover:bg-night-2 disabled:opacity-50"
+          className="rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white transition hover:bg-night-2 disabled:opacity-50"
         >
           Attach files
         </button>

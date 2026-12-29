@@ -1,39 +1,156 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-code);
   --font-display: var(--font-display);
-  /* Sky blue carries links and focus; lime is the one loud accent. */
-  --color-brand-50: #eef6ff;
-  --color-brand-100: #d9eaff;
-  --color-brand-500: #3b8dff;
-  --color-brand-600: #1f6feb;
-  --color-brand-700: #1557c0;
-  --color-lime: #c8f542;
-  --color-lime-soft: #e9fbb0;
-  --color-lime-deep: #a8dc10;
-  --color-ink: #0a1022;
-  --color-night: #111a33;
-  --color-night-2: #1a2545;
-  --color-paper: #f2f5fb;
-  --radius-4xl: 2rem;
+}
+
+/*
+ * Colours are variables so the dark theme can swap them in one place.
+ * "white" means the card surface and "ink" means the main text colour.
+ */
+@theme {
+  --color-white: #fbfaf6;
+  --color-paper: #f3f1ea;
+  --color-ink: #121a2e;
+  --color-night: #1a2440;
+  --color-night-2: #243154;
+  --color-slate-50: #f1efe8;
+  --color-slate-100: #eae7de;
+  --color-slate-200: #dcd8cd;
+  --color-slate-300: #c6c1b4;
+  --color-slate-400: #979286;
+  --color-slate-500: #6c685f;
+  --color-slate-600: #53504a;
+  --color-slate-700: #3d3b37;
+  --color-slate-800: #292825;
+  --color-slate-900: #191816;
+  --color-brand-50: #e9eefb;
+  --color-brand-100: #d5dff8;
+  --color-brand-500: #2a5bd7;
+  --color-brand-600: #2250c4;
+  --color-brand-700: #1b3f9c;
+  --color-lime: #c3d64a;
+  --color-lime-soft: #e8eec2;
+  --color-lime-deep: #aebf36;
+  --color-amber-50: #fdf6e3;
+  --color-amber-100: #f9ebc4;
+  --color-amber-200: #f0d995;
+  --color-amber-700: #a35708;
+  --color-amber-800: #86450d;
+  --color-amber-900: #6e3a10;
+  --color-rose-50: #fceeee;
+  --color-rose-100: #f8dcdd;
+  --color-rose-600: #c9304a;
+  --color-rose-700: #a8203b;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.875rem;
+  --radius-4xl: 1.125rem;
+}
+
+:root {
+  --night-bg: #121a2e;
+  --night-line: transparent;
+  --field-line: #cfcabd;
+  --ring-track: #e2dfd5;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --color-white: #161b27;
+  --color-paper: #0d111a;
+  --color-ink: #eceae4;
+  --color-slate-50: #1a2030;
+  --color-slate-100: #1f2637;
+  --color-slate-200: #2b3347;
+  --color-slate-300: #3b445b;
+  --color-slate-400: #7c8497;
+  --color-slate-500: #9aa1b2;
+  --color-slate-600: #b4bac7;
+  --color-slate-700: #cdd1da;
+  --color-slate-800: #e1e3e9;
+  --color-slate-900: #f2f3f6;
+  --color-brand-50: #17233f;
+  --color-brand-100: #1e2e55;
+  --color-brand-500: #4a7bf0;
+  --color-brand-600: #7ea2ff;
+  --color-brand-700: #9db8ff;
+  --color-lime-soft: #2b3015;
+  --color-amber-50: #2a2212;
+  --color-amber-100: #3a2e14;
+  --color-amber-200: #57441a;
+  --color-amber-700: #e6bb62;
+  --color-amber-800: #edc777;
+  --color-amber-900: #f3d391;
+  --color-rose-50: #2c161b;
+  --color-rose-100: #3b1b22;
+  --color-rose-600: #ff8fa0;
+  --color-rose-700: #ff9dab;
+  --night-bg: #161d31;
+  --night-line: #2b3550;
+  --field-line: #3b445b;
+  --ring-track: #2b3347;
+  color-scheme: dark;
+}
+
+/*
+ * Panels that keep their own colours in both themes (the dark headers, lime
+ * tiles, solid buttons). Inside them the variables go back to the light set,
+ * so white text stays white and dark text stays dark.
+ */
+[data-theme="dark"] :is(.night, .bg-ink, .bg-lime, .bg-lime-deep, .bg-brand-500, .bg-rose-500, .bg-amber-400, .tone-fixed) {
+  --color-white: #fbfaf6;
+  --color-paper: #f3f1ea;
+  --color-ink: #121a2e;
+  --color-slate-50: #f1efe8;
+  --color-slate-100: #eae7de;
+  --color-slate-200: #dcd8cd;
+  --color-slate-300: #c6c1b4;
+  --color-slate-400: #979286;
+  --color-slate-500: #6c685f;
+  --color-slate-600: #53504a;
+  --color-slate-700: #3d3b37;
+  --color-slate-800: #292825;
+  --color-slate-900: #191816;
+  --color-brand-50: #e9eefb;
+  --color-brand-100: #d5dff8;
+  --color-brand-500: #2a5bd7;
+  --color-brand-600: #2250c4;
+  --color-brand-700: #1b3f9c;
+  --color-lime-soft: #e8eec2;
+  --color-amber-50: #fdf6e3;
+  --color-amber-100: #f9ebc4;
+  --color-amber-200: #f0d995;
+  --color-amber-700: #a35708;
+  --color-amber-800: #86450d;
+  --color-amber-900: #6e3a10;
+  --color-rose-50: #fceeee;
+  --color-rose-100: #f8dcdd;
+  --color-rose-600: #c9304a;
+  --color-rose-700: #a8203b;
+  --ring-track: #e2dfd5;
+  --field-line: #cfcabd;
+}
+/* A solid dark button or panel needs to stand off the dark page. */
+[data-theme="dark"] .bg-ink:not(.night) {
+  background-color: #28324d;
 }
 
 html {
-  color-scheme: light;
   scroll-behavior: smooth;
 }
 
 body {
   background: var(--color-paper);
   color: var(--color-ink);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
 }
 
 ::selection {
   background: var(--color-lime);
-  color: var(--color-ink);
+  color: #121a2e;
 }
 
 :focus-visible {
@@ -42,8 +159,8 @@ body {
 }
 
 .font-display {
-  font-family: var(--font-display), var(--font-geist-sans), system-ui, sans-serif;
-  letter-spacing: -0.035em;
+  font-family: var(--font-display), var(--font-body), system-ui, sans-serif;
+  letter-spacing: -0.03em;
 }
 
 .prose-plain p + p {
@@ -53,55 +170,37 @@ body {
 /* Form fields share one look. */
 .field {
   width: 100%;
-  border-radius: 0.9rem;
-  border: 1px solid #d5dbe8;
-  background: #fff;
+  border-radius: 0.5rem;
+  border: 1px solid var(--field-line);
+  background: var(--color-white);
+  color: var(--color-ink);
   padding: 0.65rem 0.9rem;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s;
 }
 .field:focus {
-  outline: none;
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 1px;
   border-color: var(--color-brand-500);
-  box-shadow: 0 0 0 4px rgb(59 141 255 / 0.16);
 }
 
-/* ---------- Sky ---------- */
-.sky {
-  background:
-    radial-gradient(120% 80% at 50% 110%, #bfe3ff 0%, transparent 60%),
-    linear-gradient(180deg, #0f63e6 0%, #2f8bff 42%, #7cc0ff 100%);
-}
-.cloud {
-  position: absolute;
-  border-radius: 9999px;
-  background: radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0));
-  filter: blur(6px);
-  animation: drift 38s ease-in-out infinite alternate;
-  pointer-events: none;
-}
+/* The dark header panel: one flat colour, no glow. */
 .night {
-  background:
-    radial-gradient(60% 90% at 85% -10%, rgb(59 141 255 / 0.35) 0%, transparent 60%),
-    radial-gradient(50% 80% at 0% 110%, rgb(200 245 66 / 0.14) 0%, transparent 60%),
-    var(--color-ink);
+  background: var(--night-bg);
+  box-shadow: inset 0 0 0 1px var(--night-line);
 }
-.grid-lines {
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse at 50% 0%, #000 20%, transparent 75%);
+
+/* Loading placeholder blocks. */
+.skeleton {
+  border-radius: 0.5rem;
+  background: var(--color-slate-200);
+  animation: skeleton-pulse 1.3s ease-in-out infinite alternate;
+}
+@keyframes skeleton-pulse {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
 }
 
 /* ---------- Motion ---------- */
-@keyframes drift {
-  from { transform: translate3d(-3%, 0, 0); }
-  to { transform: translate3d(4%, -2%, 0); }
-}
-@keyframes floaty {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 0 -10px; }
-}
 @keyframes rise {
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: none; }
@@ -124,14 +223,12 @@ body {
   100% { transform: translate3d(var(--dx), 105vh, 0) rotate(var(--rot)); opacity: 0.9; }
 }
 @keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgb(200 245 66 / 0.6); }
-  100% { box-shadow: 0 0 0 14px rgb(200 245 66 / 0); }
+  50% { opacity: 0.6; }
 }
 @keyframes shimmer {
   to { background-position: -200% 0; }
 }
 
-.floaty { animation: floaty 7s ease-in-out infinite; }
 .rise { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .pop { animation: pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .bar-grow { transform-origin: left; animation: bar-grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
@@ -139,7 +236,7 @@ body {
 .pulse-ring { animation: pulse-ring 1.6s ease-out infinite; }
 .marquee { animation: marquee 32s linear infinite; }
 .shimmer {
-  background: linear-gradient(90deg, #e6ebf5 25%, #f4f7fc 37%, #e6ebf5 63%);
+  background: linear-gradient(90deg, var(--color-slate-200) 25%, var(--color-slate-100) 37%, var(--color-slate-200) 63%);
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
 }
@@ -156,24 +253,12 @@ body {
   transform: none;
 }
 
-/* The hero cards sink and spread a little as the page scrolls, where the browser supports it. */
-@supports (animation-timeline: scroll()) {
-  .scroll-sink {
-    animation: sink linear both;
-    animation-timeline: scroll(root);
-    animation-range: 0 70vh;
-  }
-  @keyframes sink {
-    to { transform: translateY(60px) scale(0.94); opacity: 0.55; }
-  }
-}
-
+/* Clickable cards answer a hover with a firmer outline, nothing more. */
 .lift {
-  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s;
+  transition: box-shadow 0.15s;
 }
 .lift:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 18px 40px -18px rgb(10 16 34 / 0.28);
+  box-shadow: inset 0 0 0 1px var(--color-slate-400);
 }
 
 details > summary::-webkit-details-marker { display: none; }
@@ -186,5 +271,10 @@ details > summary::-webkit-details-marker { display: none; }
     transition-duration: 0.001ms !important;
   }
   [data-reveal] { opacity: 1; transform: none; }
-  .scroll-sink { animation: none; }
+}
+
+/* A switched-off main button stays quiet on the dark page too. */
+[data-theme="dark"] button:disabled.bg-lime {
+  background-color: #2b3347;
+  color: #7c8497;
 }

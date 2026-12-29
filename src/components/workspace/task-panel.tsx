@@ -120,7 +120,7 @@ export function TaskPanel({
 
   return (
     <div className="space-y-6">
-      <div className="sticky top-[4.6rem] z-10 -my-2 rounded-full bg-paper/90 px-4 py-2 ring-1 ring-slate-200/70 backdrop-blur">
+      <div className="sticky top-[4.5rem] z-10 -my-2 rounded-lg bg-paper px-4 py-2 ring-1 ring-slate-200">
         <p className="truncate text-sm text-slate-600">
           Day {dayNumber} · {closed ? "Looking back at" : open ? "Working on" : "Reviewed:"} <span className="font-semibold text-ink">{task.title}</span>
         </p>

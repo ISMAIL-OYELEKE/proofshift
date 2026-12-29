@@ -87,7 +87,7 @@ export function ManagerChat({ taskId, managerName, initial, disabled }: { taskId
             onChange={(e) => setInput(e.target.value)}
             maxLength={1500}
             placeholder={`Message ${managerName.split(" ")[0]}…`}
-            className="field min-w-0 flex-1 !rounded-full !px-4 text-sm"
+            className="field min-w-0 flex-1 !px-4 text-sm"
           />
           <Button type="submit" disabled={busy || !input.trim()} variant="secondary">
             Send

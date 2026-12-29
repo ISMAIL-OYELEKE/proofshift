@@ -105,7 +105,6 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-3 pb-16 pt-4 sm:px-4">
       <section className="night rise relative isolate overflow-hidden rounded-4xl p-5 text-white sm:p-8">
-        <div className="grid-lines absolute inset-0 -z-10" />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm text-white/55">
@@ -216,7 +215,7 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
                     onClick={() => setTaskId(t.id)}
                     className={cx(
                       "w-full rounded-3xl bg-white p-4 text-left ring-1 transition",
-                      task?.id === t.id ? "shadow-[0_10px_30px_-18px_rgb(10_16_34/0.5)] ring-2 ring-ink" : "ring-slate-200 hover:ring-slate-400",
+                      task?.id === t.id ? "ring-2 ring-ink" : "ring-slate-200 hover:ring-slate-400",
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -225,7 +224,7 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
                     </div>
                     <span className="mt-1 block text-xs text-slate-500">{t.skills.join(" · ")}</span>
                     {sim.status === "active" && waiting(t) && (
-                      <span className="mt-2 inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">Question waiting</span>
+                      <span className="mt-2 inline-flex items-center rounded-lg bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">Question waiting</span>
                     )}
                   </button>
                 </li>

@@ -130,7 +130,7 @@ export function FollowUp({
     <div id="follow-up" className="mt-4 scroll-mt-32 overflow-hidden rounded-3xl bg-ink p-5 text-white">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold uppercase tracking-widest text-white/60">{first} asks</p>
-        <span className={left <= 15 ? "rounded-full bg-rose-500 px-3 py-1 text-sm font-bold tabular-nums text-white" : "pulse-ring rounded-full bg-lime px-3 py-1 text-sm font-bold tabular-nums text-ink"}>{left}s</span>
+        <span className={left <= 15 ? "rounded-lg bg-rose-500 px-3 py-1 text-sm font-bold tabular-nums text-white" : "pulse-ring rounded-lg bg-lime px-3 py-1 text-sm font-bold tabular-nums text-ink"}>{left}s</span>
       </div>
       <div className="mt-3 h-1 rounded-full bg-white/10" aria-hidden>
         <div className={left <= 15 ? "h-1 rounded-full bg-rose-500 transition-[width] duration-500 ease-linear" : "h-1 rounded-full bg-lime transition-[width] duration-500 ease-linear"} style={{ width: `${(left / FOLLOWUP_SECONDS) * 100}%` }} />

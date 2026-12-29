@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { notFound } from "next/navigation";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { Badge, Card, Logo, ScoreBadge, ScoreRing } from "@/components/ui";
@@ -55,20 +56,20 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
         </Link>
         <div className="flex items-center gap-2">
           {isOwner && (
-            <Link href={`/sim/${proof.simulation_id}`} className="whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-900/5 hover:text-ink sm:px-4">
+            <Link href={`/sim/${proof.simulation_id}`} className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-900/5 hover:text-ink sm:px-4">
               <span className="sm:hidden">My week</span>
               <span className="hidden sm:inline">Back to my week</span>
             </Link>
           )}
           {proof.published && <CopyLinkButton />}
+          <ThemeToggle />
         </div>
       </div>
 
       {isOwner && <PublishToggle slug={proof.slug} published={proof.published} />}
 
       <section className="night rise relative isolate mt-4 overflow-hidden rounded-4xl p-6 text-white sm:p-10">
-        <div className="grid-lines absolute inset-0 -z-10" />
-        <p className="text-xs font-semibold uppercase tracking-widest text-lime">Proof of work · simulated first week</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-lime">Proof of work, simulated first week</p>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-6">
           <div className="min-w-0">
             <h1 className="font-display text-4xl font-bold leading-none sm:text-6xl">{s.candidateName}</h1>
@@ -125,7 +126,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
 
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-3xl bg-white/8 px-4 py-3 text-sm ring-1 ring-white/10">
           {intact ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-lime px-3 py-1 text-xs font-bold text-ink">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-lime px-3 py-1 text-xs font-bold text-ink">
               <svg viewBox="0 0 20 20" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M4 10.5l4 4 8-9" />
               </svg>

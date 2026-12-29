@@ -5,7 +5,7 @@ import { Workspace } from "@/components/workspace/workspace";
 import { requireUser } from "@/lib/server/auth";
 import { getBundle } from "@/lib/server/data";
 
-export const metadata: Metadata = { title: "Your week" };
+export const metadata: Metadata = { title: "Your week", description: "Your tasks, reviews and manager for this simulated first week." };
 
 export default async function SimulationPage({ params }: PageProps<"/sim/[id]">) {
   const user = await requireUser();
