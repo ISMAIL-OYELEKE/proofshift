@@ -6,7 +6,7 @@ import type { Seniority } from "@/lib/schemas";
 import { Button, Card, Spinner, cx } from "./ui";
 
 const levels: { value: Seniority; label: string; hint: string }[] = [
-  { value: "intern", label: "Intern", hint: "Still studying or NYSC" },
+  { value: "intern", label: "Intern", hint: "Student or NYSC" },
   { value: "graduate", label: "Graduate", hint: "0 to 1 year" },
   { value: "junior", label: "Junior", hint: "1 to 2 years" },
 ];
@@ -14,8 +14,8 @@ const levels: { value: Seniority; label: string; hint: string }[] = [
 const SETUP_STEPS = ["Reading the ad…", "Setting up the company…", "Choosing the manager and team…", "Planning the tasks…"];
 
 const lengths = [
-  { value: 5, label: "Full week", hint: "5 days, about 10 tasks. The fullest picture." },
-  { value: 2, label: "Short version", hint: "2 days, 4 tasks. Quicker for a first screen." },
+  { value: 5, label: "Full week", hint: "5 days, ~10 tasks" },
+  { value: 2, label: "Short version", hint: "2 days, 4 tasks" },
 ] as const;
 
 /** One form for both sides: a person starting their own week, or an employer setting up a job for candidates. */
@@ -57,7 +57,7 @@ export function NewSimulationForm({ variant = "candidate" }: { variant?: "candid
   }
 
   return (
-    <div className="rise mt-8 space-y-5">
+    <div className="rise mt-4">
       <Card>
         <div className="inline-flex rounded-lg bg-slate-100 p-1 text-sm font-medium">
           {(
@@ -82,14 +82,14 @@ export function NewSimulationForm({ variant = "candidate" }: { variant?: "candid
 
         {mode === "ad" ? (
           <>
-            <label htmlFor="job-ad" className="mt-4 block text-sm font-semibold">
+            <label htmlFor="job-ad" className="mt-3 block text-sm font-semibold">
               Job ad
             </label>
             <textarea
               id="job-ad"
               value={jobAd}
               onChange={(e) => setJobAd(e.target.value)}
-              rows={12}
+              rows={4}
               placeholder="Paste the job title, company, responsibilities and requirements…"
               className="field mt-2 text-sm"
             />
@@ -114,7 +114,7 @@ export function NewSimulationForm({ variant = "candidate" }: { variant?: "candid
           </>
         ) : (
           <>
-            <label htmlFor="role" className="mt-4 block text-sm font-semibold">
+            <label htmlFor="role" className="mt-3 block text-sm font-semibold">
               {hiring ? "The role you are hiring for" : "The role you\u2019re aiming for"}
             </label>
             <input
@@ -128,51 +128,49 @@ export function NewSimulationForm({ variant = "candidate" }: { variant?: "candid
             <p className="mt-2 text-xs text-slate-500">{hiring ? "We\u2019ll write a typical job ad for this role and build the tasks from it." : "We\u2019ll write a typical job ad for this role and build your week from it."}</p>
           </>
         )}
-      </Card>
-
-      <Card>
-        <p className="text-sm font-semibold">{hiring ? "Level you are hiring at" : "Your level"}</p>
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {levels.map((l) => (
-            <button
-              key={l.value}
-              type="button"
-              onClick={() => setSeniority(l.value)}
-              className={cx(
-                "rounded-2xl p-3.5 text-left ring-1 transition",
-                seniority === l.value ? "bg-ink text-white ring-ink" : "ring-slate-200 hover:ring-slate-400",
-              )}
-            >
-              <span className="block text-sm font-semibold">{l.label}</span>
-              <span className={cx("block text-xs", seniority === l.value ? "text-white/60" : "text-slate-500")}>{l.hint}</span>
-            </button>
-          ))}
-        </div>
-      </Card>
-
-      {hiring && (
-        <Card>
-          <p className="text-sm font-semibold">Length</p>
-          <p className="mt-1 text-xs text-slate-500">Every candidate gets the same days and the same tasks.</p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {lengths.map((l) => (
-              <button
-                key={l.value}
-                type="button"
-                aria-pressed={totalDays === l.value}
-                onClick={() => setTotalDays(l.value)}
-                className={cx("rounded-2xl p-3.5 text-left ring-1 transition", totalDays === l.value ? "bg-ink text-white ring-ink" : "ring-slate-200 hover:ring-slate-400")}
-              >
-                <span className="block text-sm font-semibold">{l.label}</span>
-                <span className={cx("block text-xs", totalDays === l.value ? "text-white/60" : "text-slate-500")}>{l.hint}</span>
-              </button>
-            ))}
+        <div className={cx("mt-4 grid gap-4 border-t border-slate-200 pt-4", hiring && "sm:grid-cols-[3fr_2fr]")}>
+          <div>
+            <p className="text-sm font-semibold">{hiring ? "Level you are hiring at" : "Your level"}</p>
+            <div role="radiogroup" className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+              {levels.map((l) => (
+                <button
+                  key={l.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={seniority === l.value}
+                  onClick={() => setSeniority(l.value)}
+                  className={cx("rounded-lg px-2 py-1.5 text-center transition", seniority === l.value ? "bg-ink text-white shadow-sm" : "text-slate-600 hover:text-ink")}
+                >
+                  <span className="block text-sm font-semibold">{l.label}</span>
+                  <span className={cx("block text-[0.7rem] leading-4", seniority === l.value ? "text-white/65" : "text-slate-500")}>{l.hint}</span>
+                </button>
+              ))}
+            </div>
           </div>
-        </Card>
-      )}
+          {hiring && (
+            <div>
+              <p className="text-sm font-semibold">Length, the same for every candidate</p>
+              <div role="radiogroup" className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                {lengths.map((l) => (
+                  <button
+                    key={l.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={totalDays === l.value}
+                    onClick={() => setTotalDays(l.value)}
+                    className={cx("rounded-lg px-2 py-1.5 text-center transition", totalDays === l.value ? "bg-ink text-white shadow-sm" : "text-slate-600 hover:text-ink")}
+                  >
+                    <span className="block text-sm font-semibold">{l.label}</span>
+                    <span className={cx("block text-[0.7rem] leading-4", totalDays === l.value ? "text-white/65" : "text-slate-500")}>{l.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
-      {error && <p className="pop rounded-2xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
-      <Button onClick={start} disabled={busy || jobAd.trim().length < (mode === "ad" ? 80 : 4)} className="w-full py-3 text-base">
+        {error && <p className="pop mt-4 rounded-2xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
+      <Button onClick={start} disabled={busy || jobAd.trim().length < (mode === "ad" ? 80 : 4)} className="mt-4 w-full py-3 text-base">
         {busy ? (
           <>
             <Spinner /> {SETUP_STEPS[step]}
@@ -182,12 +180,13 @@ export function NewSimulationForm({ variant = "candidate" }: { variant?: "candid
         )}
       </Button>
       {busy && (
-        <div className="flex gap-1.5" aria-hidden>
+        <div className="mt-3 flex gap-1.5" aria-hidden>
           {SETUP_STEPS.map((s, i) => (
             <span key={s} className={cx("h-1.5 flex-1 rounded-full transition-colors duration-500", i <= step ? "bg-brand-500" : "bg-slate-200")} />
           ))}
         </div>
       )}
+      </Card>
     </div>
   );
 }
