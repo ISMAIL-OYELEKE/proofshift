@@ -50,6 +50,23 @@ export const ACTIVITY_MEANING: Record<(typeof ACTIVITIES)[number], string> = {
   summarise: "sum up the week's own work for the manager",
 };
 
+/** What each activity's material must contain, and the least it can be (characters, and rows for a table). */
+export const ACTIVITY_MATERIAL: Record<(typeof ACTIVITIES)[number], { needs: string; minChars: number; minRows?: number }> = {
+  introduce: { needs: "the notes the new hire was given: each teammate's name, role and what they own, plus 4 or more concrete facts about the product, customers and tools", minChars: 300 },
+  build: { needs: "the full brief: who it is for, the requirements as a list, constraints, and any figures, names or sample records the work must use", minChars: 350 },
+  fix: { needs: "the complete broken piece (the code, table, draft or record set) with one or two real faults planted in it. The scenario says only what goes wrong for the user, never where the fault is or what the right value is", minChars: 350 },
+  review: { needs: "the colleague's work in full: a draft of 150 to 300 words, or 20 to 40 lines of code, containing 3 or more real problems of different kinds for the reviewer to find", minChars: 700 },
+  test: { needs: "the piece to be checked in full, plus the requirements or expected results it must be checked against", minChars: 400 },
+  analyse: { needs: "a CSV table with a header row and 10 to 15 data rows, 4 or more columns including counts or amounts (not only rates), with one clear finding in it", minChars: 300, minRows: 8 },
+  improve: { needs: "the existing piece in full, with two or more real, findable weaknesses, and the facts needed to judge an improvement (for a query: the table sizes, indexes and current run time; for a text: the audience and what it must achieve)", minChars: 400 },
+  plan: { needs: "the request in full: goal, deadline, the people and hours available, the data or systems involved and two or more constraints that force a trade-off", minChars: 350 },
+  design: { needs: "the situation in full: who the audience is, what they must decide, the figures or content available and two or more options or constraints to weigh", minChars: 350 },
+  document: { needs: "the raw facts to write up: the steps, settings, names and details as rough notes or records, not already in tidy order", minChars: 350 },
+  communicate: { needs: "the full message or situation being answered, with the person's name, dates, amounts and what has already happened", minChars: 300 },
+  prioritise: { needs: "4 or more competing requests as a list or table: who asked, what they need, the deadline, the effort and what happens if it is late", minChars: 400 },
+  summarise: { needs: "nothing new: the person sums up their own week", minChars: 0 },
+};
+
 export const WeekPlanSchema = z
   .array(
     z.object({
@@ -277,17 +294,35 @@ export function repeatedShare(data: string, scenario: string) {
   return hits / total;
 }
 
-/** True when a task has no real material to work from, or the material only repeats the task text. */
-export function thinMaterial(data: string, scenario = "") {
+const dataRows = (data: string) => Math.max(0, data.trim().split("\n").filter((l) => l.trim()).length - 1);
+const sameText = (a: string, b: string) => words(a).join(" ") === words(b).join(" ");
+
+/**
+ * True when a task has no real material to work from: empty or a placeholder,
+ * only the task text again, the same material an earlier task already used, or
+ * less than its activity needs (a two-sentence "report" to review, a table of
+ * three rows to analyse).
+ */
+export function thinMaterial(data: string, scenario = "", kind?: string, earlier: string[] = []) {
   const d = data.trim();
+  const need = kind && kind in ACTIVITY_MATERIAL ? ACTIVITY_MATERIAL[kind as keyof typeof ACTIVITY_MATERIAL] : null;
+  if (need && need.minChars === 0) return false;
   return (
-    d.length < 60 ||
+    d.length < Math.max(60, need?.minChars ?? 0) ||
+    (need?.minRows != null && dataRows(d) < need.minRows) ||
     (/https?:\/\//i.test(d) && d.length < 500) ||
     /^(no|none|n\/a|not)\b[^\n]{0,80}$/i.test(d) ||
     /\[(included|attached|see|refer)[^\]]*\]/i.test(d) ||
-    repeatedShare(d, scenario) > 0.6
+    repeatedShare(d, scenario) > 0.6 ||
+    (need != null && kind !== "communicate" && earlier.some((e) => e.trim() && sameText(e, d)))
   );
 }
+
+/** One task's scenario and material, written again on their own when the first attempt was thin. */
+export const MaterialSchema = z.object({
+  scenario: z.string().describe("The situation, 60 to 160 words. It never contains the answer."),
+  data: z.string().describe("The complete material the person works from, written out in full"),
+});
 
 /**
  * A revision replaces the first answer, so it has to be the whole answer

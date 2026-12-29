@@ -194,3 +194,17 @@ test("task material is cleaned and empty material is spotted", () => {
   assert.equal(thinMaterial("Pull request: https://github.com/carelink-health/backend/pull/123\nChanges:\n- Added a new table.\n- Added a new endpoint."), true);
   assert.equal(thinMaterial("id,date,clinic\n1,2026-12-30,Garki\n2,2026-12-31,Wuse\n3,2026-12-31,Maitama"), false);
 });
+
+test("material must be big enough for its kind of work and not reused", () => {
+  const twoLines = "Here is Adeola's draft report: 'The transaction trends show a steady increase in the number of transactions over the past week. The average transaction amount has also increased.'";
+  assert.equal(thinMaterial(twoLines, "", "review"), true);
+  assert.equal(thinMaterial("SELECT transaction_id, customer_id, transaction_date, amount FROM transactions WHERE transaction_date BETWEEN '2026-12-22' AND '2026-12-28';", "", "improve"), true);
+  const small = "date,source,visits,signups\n2026-12-22,organic,400,20\n2026-12-23,paid,300,30\n2026-12-24,organic,410,29";
+  assert.equal(thinMaterial(small, "", "analyse"), true);
+  const rows = Array.from({ length: 10 }, (_, i) => `2026-12-${10 + i},organic,${400 + i * 7},${20 + i},paid,${300 + i * 5},${30 + i}`).join("\n");
+  const table = `date,source_a,visits_a,signups_a,source_b,visits_b,signups_b\n${rows}`;
+  assert.equal(thinMaterial(table, "", "analyse"), false);
+  assert.equal(thinMaterial(table, "", "analyse", [table]), true);
+  assert.equal(thinMaterial("", "", "summarise"), false);
+  assert.equal(thinMaterial("", "", "plan"), true);
+});

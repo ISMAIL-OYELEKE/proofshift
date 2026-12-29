@@ -1,9 +1,9 @@
 import { generateText, Output } from "ai";
-import { aiErrorResponse, model } from "@/lib/server/ai";
+import { TEST_MODE, aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
 import { getBundle, insertDay, pendingFollowUps } from "@/lib/server/data";
-import { DAY_FOCUS, dayPlanInstructions } from "@/lib/server/prompts";
-import { ACTIVITY_MEANING, DayPlanSchema, isFillTitle, thinMaterial, tidyDayPlan, type DayPlan } from "@/lib/schemas";
+import { DAY_FOCUS, dayPlanInstructions, materialInstructions, materialNeeds } from "@/lib/server/prompts";
+import { ACTIVITY_MEANING, DayPlanSchema, MaterialSchema, cleanMaterial, isFillTitle, thinMaterial, tidyDayPlan, type DayPlan } from "@/lib/schemas";
 import { dropRepeats, splitScenario } from "@/lib/task-data";
 
 export const maxDuration = 60;
@@ -11,8 +11,10 @@ export const maxDuration = 60;
 // Earlier tasks' material goes back to the model, so a later day that builds on
 // it ("the feedback from Day 3") restates the same facts instead of new ones.
 const MAX_HISTORY_DATA_CHARS = 1200;
-// The request may run for 60 seconds; a second attempt only starts if the first was quick.
-const RETRY_WINDOW_MS = 22_000;
+// The request may run for 60 seconds. Thin tasks get their material written
+// again, each on its own and all at once, in whatever time is left.
+const DEADLINE_MS = 54_000;
+const MIN_REWRITE_MS = 9_000;
 const MATERIAL_CHECK = `Before you answer, check every task against this list:
 1. Its data holds the real, complete material: the code, table, message, log or notes the task talks about, written out in full. Never "No data required", never a placeholder in brackets, never a web link in place of the thing itself, never "review the pull request" or "review the codebase" without the actual code or text to review.
 2. If the task says something is wrong or slow, the fault is really there in the material and can be found.
@@ -61,14 +63,14 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/simulation
   // day by day.
   const planned = sim.role.weekPlan?.find((d) => d.day === next)?.tasks ?? null;
   const ask = planned
-    ? `Write Day ${next} of 5.\nToday's purpose: ${DAY_FOCUS[next]}\n\nToday's tasks are already decided. Write exactly these ${planned.length} tasks, in this order, with these skills, and no others. Keep each title, except one marked "(you choose the title)", which you name after the concrete work you write:\n${planned.map((t, i) => `${i + 1}. ${isFillTitle(t.title) ? `${t.title} (you choose the title)` : t.title} [${t.skills.join(", ")}]: ${t.brief} Activity: ${t.kind}${t.kind in ACTIVITY_MEANING ? ` (${ACTIVITY_MEANING[t.kind as keyof typeof ACTIVITY_MEANING]})` : ""}.`).join("\n")}`
+    ? `Write Day ${next} of 5.\nToday's purpose: ${DAY_FOCUS[next]}\n\nToday's tasks are already decided. Write exactly these ${planned.length} tasks, in this order, with these skills, and no others. Keep each title, except one marked "(you choose the title)", which you name after the concrete work you write:\n${planned.map((t, i) => `${i + 1}. ${isFillTitle(t.title) ? `${t.title} (you choose the title)` : t.title} [${t.skills.join(", ")}]: ${t.brief} Activity: ${t.kind}${t.kind in ACTIVITY_MEANING ? ` (${ACTIVITY_MEANING[t.kind as keyof typeof ACTIVITY_MEANING]})` : ""}.${materialNeeds(t.kind) ? ` Its data must hold: ${materialNeeds(t.kind)}.` : ""}`).join("\n")}`
     : `Plan Day ${next} of 5.\nToday's purpose: ${DAY_FOCUS[next]}\n${next === 1 ? "Give 2 tasks." : "Give 2 or 3 tasks."}\n\nKinds of work already done this week, which today's tasks must not repeat: ${tasks.map((t) => t.title).join("; ") || "none yet"}.\n\nFavour skills that have had less practice so far.`;
   const prompt = `${ask}\n\nEarlier this week:\n${history || "Nothing yet: this is the first morning."}\n\n${MATERIAL_CHECK}`;
-  const generate = async (extra = "") => {
+  const generate = async () => {
     const { output } = await generateText({
       model,
       instructions: dayPlanInstructions(sim.role, sim.seniority),
-      prompt: prompt + extra,
+      prompt,
       output: Output.object({ schema: DayPlanSchema }),
       maxOutputTokens: 3000,
     });
@@ -77,16 +79,51 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/simulation
     // The plan has the last word on which tasks exist and what they are called.
     return { ...tidy, tasks: tidy.tasks.slice(0, planned.length).map((t, i) => ({ ...t, title: isFillTitle(planned[i].title) && !isFillTitle(t.title) && t.title.trim() ? t.title : planned[i].title, skills: planned[i].skills.length ? planned[i].skills : t.skills })) };
   };
-  const thin = (plan: DayPlan) => plan.tasks.filter((t) => thinMaterial(t.data, t.scenario));
+  const usedMaterial = tasks.map((t) => splitScenario(t.scenario).data).filter(Boolean);
+  const isThin = (plan: DayPlan, i: number) => {
+    const others = plan.tasks.filter((_, j) => j < i).map((t) => t.data);
+    return thinMaterial(plan.tasks[i].data, plan.tasks[i].scenario, planned?.[i]?.kind, [...usedMaterial, ...others]);
+  };
+  /** Writes one task's scenario and material again, on its own. Null when it fails or is no better. */
+  const rewrite = async (plan: DayPlan, i: number, budgetMs: number) => {
+    const task = plan.tasks[i];
+    const kind = planned?.[i]?.kind;
+    const { output } = await generateText({
+      model,
+      instructions: materialInstructions(sim.role, sim.seniority),
+      prompt: `TASK: ${task.title} (Day ${next} of 5)${kind ? `\nKind of work: ${kind}${kind in ACTIVITY_MEANING ? `, ${ACTIVITY_MEANING[kind as keyof typeof ACTIVITY_MEANING]}` : ""}` : ""}
+What to hand in: ${task.deliverable}
+A strong answer: ${task.rubric.join("; ")}
+${kind && materialNeeds(kind) ? `The material must hold: ${materialNeeds(kind)}.\n` : ""}
+First draft of the scenario:
+${task.scenario}
+
+First draft of the material, which was too thin:
+${task.data.trim() || "(none)"}
+
+Already used this week (do not reuse):
+${usedMaterial.map((d) => d.slice(0, 400)).join("\n---\n") || "nothing yet"}`,
+      output: Output.object({ schema: MaterialSchema }),
+      maxOutputTokens: 1800,
+      abortSignal: AbortSignal.timeout(budgetMs),
+    });
+    const data = cleanMaterial(output.data);
+    const scenario = output.scenario.trim().length >= 80 ? output.scenario.trim() : task.scenario;
+    const better = !thinMaterial(data, scenario, kind, usedMaterial) || data.length > task.data.trim().length * 1.5;
+    return better ? { ...task, scenario, data } : null;
+  };
 
   try {
     const started = Date.now();
-    let plan = await generate();
-    // A task with nothing to work from is useless. If there is time left in
-    // this request, ask once more, naming the tasks that came back empty.
-    if (thin(plan).length > 0 && Date.now() - started < RETRY_WINDOW_MS) {
-      const again = await generate(`\n\nYour last attempt left these tasks without real material, or with material that only repeats the scenario: ${thin(plan).map((t) => t.title).join("; ")}. Write full material with new facts (names, numbers, dates, the actual records or text) for every task this time.`).catch(() => null);
-      if (again && thin(again).length < thin(plan).length) plan = again;
+    const plan = await generate();
+    const thinOnes = plan.tasks.map((_, i) => i).filter((i) => isThin(plan, i));
+    const budget = DEADLINE_MS - (Date.now() - started);
+    if (thinOnes.length > 0 && budget >= MIN_REWRITE_MS && !TEST_MODE) {
+      const results = await Promise.allSettled(thinOnes.map((i) => rewrite(plan, i, budget)));
+      results.forEach((r, n) => {
+        if (r.status === "fulfilled" && r.value) plan.tasks[thinOnes[n]] = r.value;
+        else if (r.status === "rejected") console.error("material rewrite failed", r.reason);
+      });
     }
     await insertDay(user.id, sim, next, plan);
     return Response.json({ day: next });
