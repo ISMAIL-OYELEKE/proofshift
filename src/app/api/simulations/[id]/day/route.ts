@@ -3,7 +3,7 @@ import { aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
 import { getBundle, insertDay, pendingFollowUps } from "@/lib/server/data";
 import { DAY_FOCUS, dayPlanInstructions } from "@/lib/server/prompts";
-import { DayPlanSchema, tidyDayPlan } from "@/lib/schemas";
+import { DayPlanSchema, thinMaterial, tidyDayPlan, type DayPlan } from "@/lib/schemas";
 import { dropRepeats, splitScenario } from "@/lib/task-data";
 
 export const maxDuration = 60;
@@ -11,6 +11,13 @@ export const maxDuration = 60;
 // Earlier tasks' material goes back to the model, so a later day that builds on
 // it ("the feedback from Day 3") restates the same facts instead of new ones.
 const MAX_HISTORY_DATA_CHARS = 1200;
+// The request may run for 60 seconds; a second attempt only starts if the first was quick.
+const RETRY_WINDOW_MS = 22_000;
+const MATERIAL_CHECK = `Before you answer, check every task against this list:
+1. Its data holds the real, complete material: the code, table, message, log or notes the task talks about, written out in full. Never "No data required", never a placeholder in brackets, never "review the codebase" without the code.
+2. If the task says something is wrong or slow, the fault is really there in the material and can be found.
+3. It can be done alone from the material: no installing software, no repository to clone, no company system, no teammate to talk to or "collaborate with".
+4. Tables use real line breaks, one row per line.`;
 const indent = (text: string) => text.split("\n").map((l) => `      ${l}`).join("\n");
 
 /** Creates the next day of the simulation: day 1 if none exists, else the day after a finished one. */
@@ -48,16 +55,39 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/simulation
     })
     .join("\n");
 
-  try {
-    const { output: plan } = await generateText({
+  // Weeks made since the week plan existed already know today's tasks, each a
+  // different kind of work; the model only writes them out. Older weeks plan
+  // day by day.
+  const planned = sim.role.weekPlan?.find((d) => d.day === next)?.tasks ?? null;
+  const ask = planned
+    ? `Write Day ${next} of 5.\nToday's purpose: ${DAY_FOCUS[next]}\n\nToday's tasks are already decided. Write exactly these ${planned.length} tasks, in this order, with these titles and skills, and no others:\n${planned.map((t, i) => `${i + 1}. ${t.title} (${t.kind}) [${t.skills.join(", ")}]: ${t.brief}`).join("\n")}`
+    : `Plan Day ${next} of 5.\nToday's purpose: ${DAY_FOCUS[next]}\n${next === 1 ? "Give 2 tasks." : "Give 2 or 3 tasks."}\n\nKinds of work already done this week, which today's tasks must not repeat: ${tasks.map((t) => t.title).join("; ") || "none yet"}.\n\nFavour skills that have had less practice so far.`;
+  const prompt = `${ask}\n\nEarlier this week:\n${history || "Nothing yet: this is the first morning."}\n\n${MATERIAL_CHECK}`;
+  const generate = async (extra = "") => {
+    const { output } = await generateText({
       model,
       instructions: dayPlanInstructions(sim.role, sim.seniority),
-      prompt: `Plan Day ${next} of 5.\nToday's purpose: ${DAY_FOCUS[next]}\n${next === 1 ? "Give 2 tasks." : "Give 2 or 3 tasks."}\n\nEarlier this week:\n${history || "Nothing yet: this is the first morning."}\n\nKinds of work already done this week, which today's tasks must not repeat: ${tasks.map((t) => t.title).join("; ") || "none yet"}.\n\nFavour skills that have had less practice so far.`,
+      prompt: prompt + extra,
       output: Output.object({ schema: DayPlanSchema }),
       maxOutputTokens: 3000,
     });
-    const tidy = tidyDayPlan(plan);
-    await insertDay(user.id, sim, next, { ...tidy, tasks: dropRepeats(tidy.tasks, tasks.map((t) => t.title)) });
+    const tidy = tidyDayPlan(output);
+    if (!planned) return { ...tidy, tasks: dropRepeats(tidy.tasks, tasks.map((t) => t.title)) };
+    // The plan has the last word on which tasks exist and what they are called.
+    return { ...tidy, tasks: tidy.tasks.slice(0, planned.length).map((t, i) => ({ ...t, title: planned[i].title, skills: planned[i].skills.length ? planned[i].skills : t.skills })) };
+  };
+  const thin = (plan: DayPlan) => plan.tasks.filter((t) => thinMaterial(t.data));
+
+  try {
+    const started = Date.now();
+    let plan = await generate();
+    // A task with nothing to work from is useless. If there is time left in
+    // this request, ask once more, naming the tasks that came back empty.
+    if (thin(plan).length > 0 && Date.now() - started < RETRY_WINDOW_MS) {
+      const again = await generate(`\n\nYour last attempt left these tasks without real material: ${thin(plan).map((t) => t.title).join("; ")}. Write the full material for every task this time.`).catch(() => null);
+      if (again && thin(again).length < thin(plan).length) plan = again;
+    }
+    await insertDay(user.id, sim, next, plan);
     return Response.json({ day: next });
   } catch (err) {
     console.error("create day failed", err);

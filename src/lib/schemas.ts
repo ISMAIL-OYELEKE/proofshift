@@ -27,7 +27,33 @@ export const RoleSchema = z.object({
     .describe("4 to 6 core skills the ad asks for, short names such as 'SQL reporting' or 'Customer communication'"),
   weekGoal: z.string().describe("One sentence: what the new hire should achieve by the end of the first week"),
 });
-export type Role = z.infer<typeof RoleSchema>;
+
+export const WeekPlanSchema = z
+  .array(
+    z.object({
+      day: z.number().describe("1 to 5"),
+      tasks: z
+        .array(
+          z.object({
+            title: z.string().describe("Short task title, 3 to 7 words"),
+            kind: z
+              .string()
+              .describe("Two or three words naming the kind of work, such as 'bug fix', 'code review', 'customer reply', 'data analysis', 'weekly summary'. Every task in the week has a different kind."),
+            brief: z.string().describe("One sentence: what the person produces and from what material"),
+            skills: z.array(z.string()).describe("1 to 3 skill names, taken from the skills list"),
+          }),
+        )
+        .describe("2 tasks on day 1 and day 5, 2 or 3 on the other days"),
+    }),
+  )
+  .describe("The whole first week, planned up front: exactly 5 days");
+export type WeekPlan = z.infer<typeof WeekPlanSchema>;
+
+/** What the AI returns when a week is created: the workplace and the plan for all five days. */
+export const RoleWithPlanSchema = RoleSchema.extend({ weekPlan: WeekPlanSchema });
+
+/** Weeks created before the plan existed have no weekPlan. */
+export type Role = z.infer<typeof RoleSchema> & { weekPlan?: WeekPlan };
 
 export const DayPlanSchema = z.object({
   focus: z.string().describe("A 3 to 6 word theme for the day"),
@@ -120,7 +146,46 @@ const upTo = <T>(list: T[], n: number) => list.slice(0, n);
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number.isFinite(n) ? n : lo)));
 
 export function tidyRole(r: Role): Role {
-  return { ...r, team: upTo(r.team, 3), tools: upTo(r.tools, 8), skills: upTo(r.skills, 6) };
+  return { ...r, team: upTo(r.team, 3), tools: upTo(r.tools, 8), skills: upTo(r.skills, 6), weekPlan: r.weekPlan ? tidyWeekPlan(r.weekPlan) : undefined };
+}
+
+const kindKey = (kind: string) => kind.toLowerCase().replace(/[^a-z ]/g, "").replace(/s\b/g, "").trim();
+
+/**
+ * Keeps the plan to five days of at most three tasks, and removes a task whose
+ * kind of work was already used earlier in the week, as long as its day keeps
+ * at least one task. Returns undefined when the plan is unusable, so the week
+ * falls back to planning day by day.
+ */
+export function tidyWeekPlan(plan: WeekPlan): WeekPlan | undefined {
+  const seen = new Set<string>();
+  const days = [1, 2, 3, 4, 5].map((n) => {
+    const tasks = upTo(plan.find((d) => Math.round(d.day) === n)?.tasks ?? [], 3);
+    const kept: typeof tasks = [];
+    tasks.forEach((t, i) => {
+      const key = kindKey(t.kind);
+      const mustKeep = kept.length === 0 && i === tasks.length - 1;
+      if (seen.has(key) && !mustKeep) return;
+      seen.add(key);
+      kept.push({ ...t, skills: upTo(t.skills, 3) });
+    });
+    return { day: n, tasks: kept };
+  });
+  return days.every((d) => d.tasks.length > 0) ? days : undefined;
+}
+
+/** Tidies task material: real line breaks, and no "CSV data: '...'" wrapper around a table. */
+export function cleanMaterial(data: string) {
+  let d = data.replace(/(\\r)?\\n/g, "\n").replace(/\\t/g, "\t").trim();
+  const wrapped = d.match(/^(?:csv|data|csv data)\s*:\s*['"`]([\s\S]*)['"`]$/i);
+  if (wrapped) d = wrapped[1].trim();
+  return d;
+}
+
+/** True when a task has no real material to work from. */
+export function thinMaterial(data: string) {
+  const d = data.trim();
+  return d.length < 60 || /^(no|none|n\/a|not)\b[^\n]{0,80}$/i.test(d) || /\[(included|attached|see|refer)[^\]]*\]/i.test(d);
 }
 
 export function tidyDayPlan(p: DayPlan): DayPlan {
@@ -128,6 +193,7 @@ export function tidyDayPlan(p: DayPlan): DayPlan {
     ...p,
     tasks: upTo(p.tasks, 3).map((t) => ({
       ...t,
+      data: cleanMaterial(t.data),
       skills: upTo(t.skills, 3),
       rubric: upTo(t.rubric, 4),
       estimatedMinutes: clamp(t.estimatedMinutes, 10, 90),

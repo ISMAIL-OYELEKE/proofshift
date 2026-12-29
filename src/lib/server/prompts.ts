@@ -14,7 +14,16 @@ export function parseAdInstructions() {
 Read the ad carefully and extract the real role. Keep the company, title, tools and skills faithful to the ad.
 If the ad is vague, fill gaps with what is typical for that role in that location, never with fantasy.
 Many users are recent graduates in Nigeria and other African countries. When the ad is for a Nigerian employer, use Nigerian names, places and context naturally.
-If the text is not a job ad at all, still return your best guess of a role it could describe.`;
+If the text is not a job ad at all, still return your best guess of a role it could describe.
+
+Then plan the new hire's whole first week in weekPlan, all five days at once, so that no work is repeated:
+${Object.entries(DAY_FOCUS).map(([n, f]) => `Day ${n}: ${f}`).join("\n")}
+RULES FOR THE WEEK PLAN
+- Every task in the week is a different kind of work. Never plan two reviews of someone else's work, two bug fixes, two query optimisations, two customer replies, two test-writing tasks or two summaries. Use the breadth of the real job: building, fixing, reviewing, analysing, designing, documenting, estimating, deciding, explaining to a non-expert, handling a request from a customer or teammate.
+- A later task may build on an earlier one only if it is a clearly different activity (for example Day 2 builds a feature and Day 4 writes the release note for it).
+- The person works alone, with only the text and data they are given. Never plan a task that needs installing software, setting up an environment, cloning a repository, logging in to a company system, attending a meeting or talking to a teammate. "Meet the team" style tasks must have a written deliverable based on notes they are given.
+- Day 1 has 2 tasks. Day 5 has 2 tasks: one last real piece of work, then one summary of the week for the manager.
+- Use every skill from the skills list at least once, with the exact skill names.`;
 }
 
 export function roleContext(role: Role, seniority: Seniority) {

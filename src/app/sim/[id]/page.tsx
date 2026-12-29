@@ -23,7 +23,7 @@ export default async function SimulationPage({ params }: PageProps<"/sim/[id]">)
   return (
     <>
       <SiteHeader />
-      <Workspace bundle={{ ...bundle, submissions }} defaultName={user.name ?? ""} />
+      <Workspace bundle={{ ...bundle, sim: { ...bundle.sim, role: { ...bundle.sim.role, weekPlan: undefined } }, submissions }} defaultName={user.name ?? ""} />
     </>
   );
 }

@@ -100,6 +100,10 @@ function mockRole(text: string) {
     tools: ["Google Workspace", "Slack", "Jira"],
     skills: DEFAULT_SKILLS,
     weekGoal: `Deliver small, real pieces of ${jobTitle} work and show you can take feedback and improve by Friday.`,
+    weekPlan: [1, 2, 3, 4, 5].map((day) => ({
+      day,
+      tasks: (DAY_TASKS[day] ?? []).map((t, i) => ({ title: t.title, kind: `day ${day} task ${i + 1}`, brief: t.deliverable, skills: [DEFAULT_SKILLS[(day + i) % DEFAULT_SKILLS.length].name] })),
+    })),
   };
 }
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FOLLOWUP_FAIL_CAP, capRating, cappedScore, obviouslyEmpty, ratingCeiling, skillLevelsFromTasks } from "../src/lib/followup.ts";
 import { countedAttempt, describeSignals, revisionGrowth } from "../src/lib/growth.ts";
-import { tidyDayPlan, tidyFinalReview, tidyReview, verdictFor } from "../src/lib/schemas.ts";
+import { cleanMaterial, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, verdictFor } from "../src/lib/schemas.ts";
 import { filterHitMessage, findFilterHit } from "../src/lib/host-filter.ts";
 import { classifyFile, isGradable } from "../src/lib/files.ts";
 import { dropRepeats, looksLikeCsv, joinScenario, repeatsEarlier, splitScenario } from "../src/lib/task-data.ts";
@@ -145,4 +145,25 @@ test("a task that repeats an earlier one is dropped when the day stays full enou
   const day = [{ title: "Build the Reminder Feature" }, { title: "Contribute to Code Review" }, { title: "Reply to a Clinic" }];
   assert.deepEqual(dropRepeats(day, ["Code Review"]).map((t) => t.title), ["Build the Reminder Feature", "Reply to a Clinic"]);
   assert.equal(dropRepeats(day.slice(0, 2), ["Code Review"]).length, 2);
+});
+
+test("the week plan never keeps two tasks of the same kind", () => {
+  const t = (title: string, kind: string) => ({ title, kind, brief: "", skills: ["SQL"] });
+  const plan = tidyWeekPlan([
+    { day: 1, tasks: [t("Intro note", "introduction"), t("Fix booking bug", "bug fix")] },
+    { day: 2, tasks: [t("Review Kayode's PR", "Code review"), t("Build reminders", "feature build")] },
+    { day: 3, tasks: [t("Review Fatima's PR", "code reviews"), t("Estimate the work", "estimate")] },
+    { day: 4, tasks: [t("Fix another bug", "Bug fix")] },
+    { day: 5, tasks: [t("Release note", "release note"), t("Week summary", "weekly summary")] },
+  ]);
+  assert.deepEqual(plan?.[2].tasks.map((x) => x.title), ["Estimate the work"]);
+  assert.equal(plan?.[3].tasks.length, 1);
+  assert.equal(tidyWeekPlan([{ day: 1, tasks: [t("Only day", "x")] }]), undefined);
+});
+
+test("task material is cleaned and empty material is spotted", () => {
+  assert.equal(cleanMaterial("CSV data: 'id,date\\n1,2026-12-30\\n2,2026-12-31'"), "id,date\n1,2026-12-30\n2,2026-12-31");
+  assert.equal(thinMaterial("No specific data required for this task."), true);
+  assert.equal(thinMaterial("Bug report: booking fails.\nStack Trace: [Included in the report]\nImpact: patients cannot book."), true);
+  assert.equal(thinMaterial("id,date,clinic\n1,2026-12-30,Garki\n2,2026-12-31,Wuse\n3,2026-12-31,Maitama"), false);
 });
