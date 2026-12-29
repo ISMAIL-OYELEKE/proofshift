@@ -9,7 +9,7 @@ import { looksLikeCsv, splitScenario } from "@/lib/task-data";
 import { FileList, FilePicker, shrinkImage } from "./file-hand-in";
 import { FollowUp } from "./follow-up";
 import type { WorkSignals } from "@/lib/schemas";
-import { MAX_TOTAL_BYTES, classifyFile, formatBytes, isGradable } from "@/lib/files";
+import { MAX_FILES, MAX_TOTAL_BYTES, classifyFile, formatBytes, isGradable } from "@/lib/files";
 
 const MAX_ATTEMPTS = 2;
 
@@ -63,12 +63,12 @@ export function TaskPanel({
   const open = !closed && submissions.length < MAX_ATTEMPTS;
   useEffect(() => {
     if (!open) return;
+    // Counted every second (so quick tasks still get a time) and saved every five.
     const t = setInterval(() => {
-      if (document.visibilityState === "visible" && document.hasFocus()) {
-        signals.current.activeSeconds += 5;
-        saveSignals();
-      }
-    }, 5000);
+      if (document.visibilityState !== "visible") return;
+      signals.current.activeSeconds += 1;
+      if (signals.current.activeSeconds % 5 === 0) saveSignals();
+    }, 1000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, signalsKey]);
@@ -79,6 +79,11 @@ export function TaskPanel({
   const hasGradableFile = files.some((f) => isGradable(classifyFile(f.name, f.type).kind));
   const ready = (draft.trim().length >= 20 || hasGradableFile) && totalBytes <= MAX_TOTAL_BYTES;
   const canSubmit = !closed && submissions.length < MAX_ATTEMPTS;
+
+  async function addFiles(picked: File[]) {
+    const shrunk = await Promise.all(picked.map(shrinkImage));
+    setFiles((current) => [...current, ...shrunk].slice(0, MAX_FILES));
+  }
 
   async function submit() {
     setBusy(true);
@@ -110,7 +115,7 @@ export function TaskPanel({
     <div className="space-y-6">
       <div className="sticky top-0 z-10 -my-3 bg-slate-50/95 py-3 backdrop-blur">
         <p className="truncate text-sm text-slate-600">
-          Day {dayNumber} · Working on <span className="font-semibold text-ink">{task.title}</span>
+          Day {dayNumber} · {closed ? "Looking back at" : open ? "Working on" : "Reviewed:"} <span className="font-semibold text-ink">{task.title}</span>
         </p>
       </div>
       <Card>
@@ -193,17 +198,23 @@ export function TaskPanel({
               setDraft(e.target.value);
             }}
             onPaste={(e) => {
+              // A pasted screenshot or file becomes an attachment, not text.
+              if (e.clipboardData.files.length > 0) {
+                e.preventDefault();
+                void addFiles(Array.from(e.clipboardData.files));
+                return;
+              }
               pasting.current = true;
               signals.current.pastedChars += e.clipboardData.getData("text").length;
               saveSignals();
             }}
             rows={10}
-            placeholder={latest ? "Use the feedback above to improve your answer…" : "Write your answer here, or attach your work below and add a short note…"}
+            placeholder={latest ? "Use the feedback above to improve your answer…" : "Write your answer here, or attach your work below (drag it in or paste a screenshot) and add a short note…"}
             className="mt-2 w-full rounded-lg border border-slate-300 p-3 font-mono text-sm focus:border-brand-600 focus:outline-none"
           />
           <FilePicker
             files={files}
-            onAdd={async (picked) => setFiles([...files, ...(await Promise.all(picked.map(shrinkImage)))])}
+            onAdd={addFiles}
             onRemove={(i) => setFiles(files.filter((_, j) => j !== i))}
           />
           {error && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
@@ -235,22 +246,27 @@ function CsvTable({ csv }: { csv: string }) {
     .trim()
     .split("\n")
     .map((line) => line.split(",").map((c) => c.trim()));
-  const [head, ...body] = rows;
+  // A first row with numbers or dates in it is data, not column names.
+  const headerless = rows[0].some((c) => /^[\d£$€₦#]|\d{2,}/.test(c));
+  const head = headerless ? null : rows[0];
+  const body = headerless ? rows : rows.slice(1);
   return (
     <div className="mt-1 max-h-80 overflow-auto rounded-lg ring-1 ring-slate-200">
       <table className="w-full text-left text-xs">
-        <thead className="sticky top-0 bg-slate-100">
-          <tr>
-            {head.map((h, i) => (
-              <th key={i} className="px-3 py-2 font-semibold text-slate-700">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        {head && (
+          <thead className="sticky top-0 bg-slate-100">
+            <tr>
+              {head.map((h, i) => (
+                <th key={i} className="px-3 py-2 font-semibold text-slate-700">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
         <tbody>
           {body.map((r, i) => (
-            <tr key={i} className="border-t border-slate-100">
+            <tr key={i} className={i > 0 || head ? "border-t border-slate-100" : undefined}>
               {r.map((c, j) => (
                 <td key={j} className="px-3 py-1.5 font-mono text-slate-700">
                   {c}

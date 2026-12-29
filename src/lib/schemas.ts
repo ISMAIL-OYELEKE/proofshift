@@ -44,7 +44,7 @@ export const DayPlanSchema = z.object({
         data: z
           .string()
           .describe(
-            "Required for every task: the material the person works from. A CSV with a header row (5 to 15 rows) for numbers, records or analysis; otherwise the full text they need, such as product facts, audience and brand voice for content work, the customer's message for a reply, or the notes and details shared in a meeting or tool tour.",
+            "Required for every task: the material the person works from. A CSV with a header row of column names and 8 to 15 data rows for numbers, records or analysis; otherwise the full text they need, such as product facts, audience and brand voice for content work, the customer's message for a reply, or the notes and details shared in a meeting or tool tour.",
           ),
         deliverable: z
           .string()
@@ -71,7 +71,7 @@ export const ReviewSchema = z.object({
     .array(z.object({ skill: z.string(), score: z.number().describe("1 to 5"), comment: z.string() }))
     .describe("One entry for each of the task's skills, up to 3"),
   whatWorked: z.array(z.string()).describe("Up to 3 real strengths; empty if nothing in the submission works"),
-  toImprove: z.array(z.string()).describe("1 to 3 specific improvements"),
+  toImprove: z.array(z.string()).describe("Up to 3 specific improvements; empty if there is nothing important to fix"),
   managerNote: z.string().describe("Two to four sentences from the manager, direct and specific, as a real manager would write"),
   followUpQuestion: z
     .string()
@@ -80,6 +80,19 @@ export const ReviewSchema = z.object({
     ),
 });
 export type Review = z.infer<typeof ReviewSchema>;
+
+export const FOLLOWUP_GRADES = ["pass", "weak", "fail"] as const;
+export type FollowUpGrade = (typeof FOLLOWUP_GRADES)[number];
+
+export const FollowUpGradeSchema = z.object({
+  grade: z
+    .enum(FOLLOWUP_GRADES)
+    .describe(
+      "pass: a real answer that fits their submission and explains their own choice. weak: vague, generic, very short, or an honest 'I don't know'. fail: no real answer (greetings, thanks, filler, random letters, off-topic), or it contradicts their own submission",
+    ),
+  reason: z.string().describe("One short sentence an employer can read, explaining the grade"),
+});
+export type FollowUpGradeResult = z.infer<typeof FollowUpGradeSchema>;
 
 export const FinalReviewSchema = z.object({
   rating: z.enum(["Outstanding", "Strong", "Solid", "Developing"]),
@@ -151,6 +164,8 @@ export type ProofSnapshot = {
     managerTitle: string;
   };
   averageScore: number;
+  /** How many follow-up answers passed, out of how many were asked. Missing on older proofs. */
+  explained?: { passed: number; weak: number; failed: number; total: number };
   days: {
     day: number;
     focus: string;
@@ -164,7 +179,9 @@ export type ProofSnapshot = {
       /** Browser signals for the final attempt. Missing on older proofs. */
       signals?: WorkSignals | null;
       /** The manager's surprise follow-up question and the timed answer. Missing on older proofs. */
-      followUp?: { question: string; answer: string | null; seconds: number | null } | null;
+      followUp?: { question: string; answer: string | null; seconds: number | null; grade?: FollowUpGrade | null; note?: string | null } | null;
+      /** The score before a failed follow-up capped it. Missing when not capped. */
+      cappedFrom?: number | null;
       /** Files handed in with the final attempt, with hashes so the proof covers them. Missing on older proofs. */
       files?: { id: string; name: string; mediaType: string; size: number; sha256: string }[];
       skillScores: Review["skillScores"];

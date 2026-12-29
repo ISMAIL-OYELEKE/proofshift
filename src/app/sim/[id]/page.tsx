@@ -14,9 +14,11 @@ export default async function SimulationPage({ params }: PageProps<"/sim/[id]">)
   if (!bundle) notFound();
   // Follow-up questions are a surprise: the browser only gets the text once the
   // candidate opens the question and the server has started its timer.
-  const submissions = bundle.submissions.map((s) =>
-    s.review?.followUpQuestion && !s.followup_started_at ? { ...s, review: { ...s.review, followUpQuestion: "pending" } } : s,
-  );
+  // The follow-up grade is for the proof page only, never sent to the browser here.
+  const submissions = bundle.submissions.map((s) => {
+    const hidden = { ...s, followup_grade: null, followup_note: null };
+    return s.review?.followUpQuestion && !s.followup_started_at ? { ...hidden, review: { ...s.review, followUpQuestion: "pending" } } : hidden;
+  });
 
   return (
     <>

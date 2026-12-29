@@ -22,9 +22,7 @@ export function ReviewView({ review, managerName }: { review: Review; managerNam
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">To improve</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-slate-700">
-            {review.toImprove.map((w) => (
-              <li key={w}>{w}</li>
-            ))}
+            {review.toImprove.length ? review.toImprove.map((w) => <li key={w}>{w}</li>) : <li className="list-none -ml-5 text-slate-500">Nothing major. Keep it up.</li>}
           </ul>
         </div>
       </div>

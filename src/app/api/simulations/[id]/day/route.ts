@@ -4,8 +4,14 @@ import { userOr401 } from "@/lib/server/auth";
 import { getBundle, insertDay, pendingFollowUps } from "@/lib/server/data";
 import { DAY_FOCUS, dayPlanInstructions } from "@/lib/server/prompts";
 import { DayPlanSchema, tidyDayPlan } from "@/lib/schemas";
+import { splitScenario } from "@/lib/task-data";
 
 export const maxDuration = 60;
+
+// Earlier tasks' material goes back to the model, so a later day that builds on
+// it ("the feedback from Day 3") restates the same facts instead of new ones.
+const MAX_HISTORY_DATA_CHARS = 1200;
+const indent = (text: string) => text.split("\n").map((l) => `      ${l}`).join("\n");
 
 /** Creates the next day of the simulation: day 1 if none exists, else the day after a finished one. */
 export async function POST(_request: Request, ctx: RouteContext<"/api/simulations/[id]/day">) {
@@ -35,7 +41,8 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/simulation
       const dayTasks = tasks.filter((t) => t.day_id === d.id);
       const lines = dayTasks.map((t) => {
         const best = submissions.filter((s) => s.task_id === t.id).at(-1);
-        return `  - ${t.title} [${t.skills.join(", ")}] score ${best?.score ?? "n/a"}`;
+        const { data } = splitScenario(t.scenario);
+        return `  - ${t.title} [${t.skills.join(", ")}] score ${best?.score ?? "n/a"}${data ? `\n    Material given for this task:\n${indent(data.slice(0, MAX_HISTORY_DATA_CHARS))}` : ""}`;
       });
       return `Day ${d.day_number} (${d.focus}):\n${lines.join("\n")}`;
     })

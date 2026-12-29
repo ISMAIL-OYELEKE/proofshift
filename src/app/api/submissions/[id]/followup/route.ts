@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { userOr401 } from "@/lib/server/auth";
-import { answerFollowUp, getSimulation, getSubmission, startFollowUp } from "@/lib/server/data";
+import { answerFollowUp, getSimulation, getSubmission, getTask, saveFollowUpGrade, startFollowUp } from "@/lib/server/data";
+import { gradeFollowUp } from "@/lib/server/followup-grade";
 import { FOLLOWUP_MAX_CHARS } from "@/lib/followup";
+
+export const maxDuration = 60;
 
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("start") }),
@@ -34,6 +37,24 @@ export async function POST(request: Request, ctx: RouteContext<"/api/submissions
   if (sub.followup_answer != null) return Response.json({ error: "Already answered." }, { status: 409 });
   if (!sub.followup_started_at) return Response.json({ error: "Open the question first." }, { status: 409 });
   const seconds = Math.max(1, Math.round((Date.now() - new Date(sub.followup_started_at).getTime()) / 1000));
-  await answerFollowUp(user.id, id, parsed.data.answer.trim() || "(no answer)", seconds);
+  const answer = parsed.data.answer.trim() || "(no answer)";
+  await answerFollowUp(user.id, id, answer, seconds);
+
+  // Grade it now, out of the candidate's sight. If the AI is busy the grade
+  // stays empty and is done when the week is finished.
+  const task = await getTask(user.id, sub.task_id);
+  if (task) {
+    const result = await gradeFollowUp({
+      role: sim.role,
+      seniority: sim.seniority,
+      taskTitle: task.title,
+      deliverable: task.deliverable,
+      submission: sub.content,
+      fileNames: (sub.files ?? []).map((f) => f.name),
+      question: sub.review.followUpQuestion,
+      answer,
+    });
+    if (result) await saveFollowUpGrade(user.id, id, result.grade, result.reason);
+  }
   return Response.json({ ok: true, seconds });
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { Badge, Card, Logo, ScoreBadge } from "@/components/ui";
+import { getUser } from "@/lib/server/auth";
 import { getPublishedProof } from "@/lib/server/data";
 import { FileList } from "@/components/workspace/file-hand-in";
 import { describeSignals, revisionGrowth } from "@/lib/growth";
@@ -31,6 +32,10 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
   if (!data) notFound();
   const { proof, snapshot: s, intact } = data;
   const fr = s.finalReview;
+  // Only the owner gets a way back into the app; employers see the page as it is.
+  const viewer = await getUser().catch(() => null);
+  const isOwner = viewer?.id === proof.owner_id;
+  const ex = s.explained;
 
   const growth = revisionGrowth(s.days.flatMap((d) => d.tasks.map((t) => ({ revisedFrom: t.revisedFrom ?? null, score: t.score }))));
   const issued = new Date(s.issuedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -41,7 +46,14 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
         <Link href="/">
           <Logo />
         </Link>
-        <CopyLinkButton />
+        <div className="flex items-center gap-2">
+          {isOwner && (
+            <Link href={`/sim/${proof.simulation_id}`} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-ink">
+              Back to my week
+            </Link>
+          )}
+          <CopyLinkButton />
+        </div>
       </div>
 
       <Card className="mt-6">
@@ -55,7 +67,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
           {s.role.industry} · {s.role.location} · {s.seniority} level · completed {issued}
         </p>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <div className={`mt-6 grid gap-3 ${ex ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
           <div className="rounded-xl bg-slate-50 p-4">
             <p className="text-xs font-medium text-slate-500">Overall rating</p>
             <p className="mt-1 text-xl font-bold">{fr.rating}</p>
@@ -82,6 +94,17 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
               <p className="mt-1 text-xl font-bold">No revisions</p>
             )}
           </div>
+          {ex && (
+            <div className="rounded-xl bg-slate-50 p-4">
+              <p className="text-xs font-medium text-slate-500">Explained their work</p>
+              <p className="mt-1 text-xl font-bold">
+                <span className={ex.failed * 3 >= ex.total && ex.total > 0 ? "text-rose-600" : ex.passed * 3 >= ex.total * 2 ? "text-brand-700" : "text-amber-700"}>
+                  {ex.passed} of {ex.total}
+                </span>
+              </p>
+              <p className="text-xs text-slate-500">surprise questions answered well{ex.failed > 0 ? ` · ${ex.failed} not answered` : ""}</p>
+            </div>
+          )}
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm">
@@ -141,7 +164,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
 
       <Card className="mt-6">
         <h2 className="text-lg font-semibold">The work</h2>
-        <p className="mt-1 text-sm text-slate-500">Every task from the week. Click a task to read the candidate&apos;s own submission. Two scores (like 50 → 75) mean the task was revised once after the manager&apos;s feedback. Time on task and typed versus pasted text are recorded by the browser and shown as plain facts. After each review the manager asked a surprise question, answered within 90 seconds with pasting turned off.</p>
+        <p className="mt-1 text-sm text-slate-500">Every task from the week. Click a task to read the candidate&apos;s own submission. Two scores (like 50 → 75) mean the task was revised once after the manager&apos;s feedback. Time on task and typed versus pasted text are recorded by the browser and shown as plain facts. After each review the manager asked a surprise question about the candidate&apos;s own answer, to be answered within 90 seconds with pasting turned off. Each answer is marked on whether it explains their work; a task whose question was not really answered can score at most 50.</p>
         <div className="mt-4 space-y-6">
           {s.days.map((d) => (
             <div key={d.day}>
@@ -155,6 +178,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3">
                         <span className="text-sm font-medium">{t.title}</span>
                         <span className="flex shrink-0 items-center gap-2">
+                          {t.followUp?.grade === "fail" && <Badge tone="red">Couldn&apos;t explain</Badge>}
                           {t.revisedFrom != null && (
                             <span className="text-xs text-slate-500" title="First attempt, then revised after the manager's feedback">
                               {t.revisedFrom} →
@@ -168,16 +192,27 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
                       </summary>
                       <div className="border-t border-slate-200 p-3">
                         <p className="text-xs text-slate-500">Brief: {t.deliverable}</p>
-                        {t.signals && describeSignals(t.signals) && <p className="mt-1 text-xs text-slate-500">How it was made: {describeSignals(t.signals)}</p>}
+                        {t.signals && <p className="mt-1 text-xs text-slate-500">How it was made: {describeSignals(t.signals, (t.files?.length ?? 0) > 0)}</p>}
+                        {t.cappedFrom != null && (
+                          <p className="mt-1 text-xs text-rose-700">
+                            The work itself scored {t.cappedFrom}. It counts as {t.score} because the candidate did not explain it when asked.
+                          </p>
+                        )}
                         {t.submission && (
                           <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm text-slate-700">{t.submission}</pre>
                         )}
                         {t.files && t.files.length > 0 && <FileList files={t.files} baseHref={`/proof/${proof.slug}/files`} />}
                         {t.followUp && (
                           <div className="mt-3 rounded-lg bg-amber-50 p-3">
-                            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Surprise follow-up from the manager</p>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Surprise follow-up from the manager</p>
+                              {t.followUp.grade === "pass" && <Badge tone="green">Explained their work</Badge>}
+                              {t.followUp.grade === "weak" && <Badge tone="amber">Partly explained</Badge>}
+                              {t.followUp.grade === "fail" && <Badge tone="red">Not explained</Badge>}
+                            </div>
                             <p className="mt-1 text-sm font-medium">{t.followUp.question}</p>
                             <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{t.followUp.answer ?? "Not answered"}</p>
+                            {t.followUp.note && <p className="mt-1 text-xs italic text-slate-600">{t.followUp.note}</p>}
                             {t.followUp.seconds != null && (
                               <p className="mt-1 text-xs text-slate-500">
                                 Typed in {t.followUp.seconds}s{t.followUp.seconds > 100 ? ", after the 90-second limit" : ""}, pasting turned off

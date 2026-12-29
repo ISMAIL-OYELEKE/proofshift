@@ -46,7 +46,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/tasks/[id]/
   if (content.length < 20 && gradable.length === 0) {
     return bad(
       unreadable.length
-        ? `${unreadable.map((u) => u.name).join(", ")} can't be opened for review. Add a PDF or screenshot export of it, or describe your work in the box.`
+        ? `Your manager can't open ${unreadable.map((u) => u.name).join(", ")}. Keep it, and also attach a PDF or screenshot of it, or describe your work in the box.`
         : "Write a bit more, or attach your work, before submitting.",
     );
   }
@@ -72,7 +72,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/tasks/[id]/
 
   const text: TextPart = {
     type: "text",
-    text: `TASK: ${task.title}
+    text: `TASK: ${task.title} (Day ${Math.floor(task.position / 10)}, task ${(task.position % 10) + 1} of that day)
 Scenario: ${task.scenario}
 Deliverable: ${task.deliverable}
 Skills to score (use exactly these names): ${task.skills.join(", ")}

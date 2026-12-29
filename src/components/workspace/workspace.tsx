@@ -38,6 +38,8 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
       return !!last?.review?.followUpQuestion && last.followup_answer == null;
     });
   const lastDayPending = lastDay ? followUpsPending(lastDay.tasks) : false;
+  const waiting = (t: { id: string }) => followUpsPending([t]);
+  const lastDayWaiting = lastDay ? lastDay.tasks.filter(waiting) : [];
 
   // null = follow the latest day, so a newly planned day opens by itself.
   const [dayNumber, setDayNumber] = useState<number | null>(null);
@@ -49,6 +51,12 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
+
+  // Opens the task and scrolls to its waiting follow-up question.
+  function openFollowUp(id: string) {
+    setTaskId(id);
+    setTimeout(() => document.getElementById("follow-up")?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
+  }
 
   async function nextDay() {
     setBusy(true);
@@ -67,7 +75,10 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
 
   // Browser back can restore an old copy of this page (e.g. from before the
   // week was finished). Re-fetch so closed tasks never look open again.
+  // The same happens inside the app: going back from the proof page shows the
+  // copy kept from before the week was finished. So refresh once on arrival.
   useEffect(() => {
+    router.refresh();
     const onShow = (e: PageTransitionEvent) => {
       if (e.persisted) router.refresh();
     };
@@ -201,15 +212,29 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
                       {t.status === "reviewed" ? <ScoreBadge score={latestScore(t.id)} /> : <Badge>~{t.estimated_minutes} min</Badge>}
                     </div>
                     <span className="mt-1 block text-xs text-slate-500">{t.skills.join(" · ")}</span>
+                    {sim.status === "active" && waiting(t) && (
+                      <span className="mt-2 inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">Question waiting</span>
+                    )}
                   </button>
                 </li>
               ))}
             </ul>
 
             {sim.status === "active" && lastDay?.done && lastDayPending && current.day.id === lastDay.day.id && (
-              <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                {role.manager.name.split(" ")[0]} has a follow-up question on one of today&apos;s tasks. Answer it to {lastDay.day.day_number < 5 ? "start the next day" : "finish the week"}.
-              </p>
+              <div className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                <p>
+                  {role.manager.name.split(" ")[0]} has a question waiting on {lastDayWaiting.length === 1 ? "this task" : "these tasks"}. Answer to {lastDay.day.day_number < 5 ? "start the next day" : "finish the week"}:
+                </p>
+                <ul className="mt-1 space-y-1">
+                  {lastDayWaiting.map((t) => (
+                    <li key={t.id}>
+                      <button type="button" onClick={() => openFollowUp(t.id)} className="text-left font-semibold underline underline-offset-2 hover:text-amber-950">
+                        {t.title}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             {sim.status === "active" && lastDay?.done && !lastDayPending && lastDay.day.day_number < 5 && current.day.id === lastDay.day.id && (
               <Button onClick={nextDay} disabled={busy} className="w-full">

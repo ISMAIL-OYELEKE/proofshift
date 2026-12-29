@@ -113,10 +113,10 @@ export function FollowUp({
 
   if (!startedAt) {
     return (
-      <div className="mt-4 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
+      <div id="follow-up" className="mt-4 scroll-mt-24 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
         <p className="text-sm font-semibold">{first} has one quick question about your answer</p>
         <p className="mt-1 text-sm text-slate-700">
-          You&apos;ll have {FOLLOWUP_SECONDS} seconds to reply in your own words, and pasting is turned off. The question and your answer appear on your proof page.
+          You&apos;ll have {FOLLOWUP_SECONDS} seconds to reply in your own words, and pasting is turned off. Your answer counts: it shows employers you understand your own work, and it appears on your proof page with the question. If you are not sure, say what you do know.
         </p>
         {error && <p className="mt-2 text-sm text-rose-700">{error}</p>}
         <Button onClick={open} disabled={busy} className="mt-3">
@@ -127,7 +127,7 @@ export function FollowUp({
   }
 
   return (
-    <div className="mt-4 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
+    <div id="follow-up" className="mt-4 scroll-mt-24 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">{first} asks</p>
         <span className={left <= 15 ? "text-sm font-bold text-rose-600" : "text-sm font-semibold text-slate-700"}>{left}s</span>

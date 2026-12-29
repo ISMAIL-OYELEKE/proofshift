@@ -24,7 +24,9 @@ export function ManagerChat({ taskId, managerName, initial, disabled }: { taskId
     setError(null);
     setBusy(true);
     const replyId = `reply-${Date.now()}`;
-    setMessages((m) => [...m, { id: `me-${Date.now()}`, sender: "user", content: text }, { id: replyId, sender: "manager", content: "" }]);
+    const mineId = `me-${Date.now()}`;
+    let delivered = false;
+    setMessages((m) => [...m, { id: mineId, sender: "user", content: text }, { id: replyId, sender: "manager", content: "" }]);
     try {
       const res = await fetch(`/api/tasks/${taskId}/chat`, {
         method: "POST",
@@ -35,6 +37,7 @@ export function ManagerChat({ taskId, managerName, initial, disabled }: { taskId
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error ?? "Your message didn't send.");
       }
+      delivered = true;
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let reply = "";
@@ -45,7 +48,10 @@ export function ManagerChat({ taskId, managerName, initial, disabled }: { taskId
         setMessages((m) => m.map((x) => (x.id === replyId ? { ...x, content: reply } : x)));
       }
     } catch (err) {
-      setMessages((m) => m.filter((x) => x.id !== replyId));
+      // A refused message never reached the manager: take it back out of the
+      // chat and put the text back in the box, so it doesn't look sent.
+      setMessages((m) => m.filter((x) => x.id !== replyId && (delivered || x.id !== mineId)));
+      if (!delivered) setInput(text);
       setError(err instanceof Error ? err.message : "Your message didn't send.");
     } finally {
       setBusy(false);

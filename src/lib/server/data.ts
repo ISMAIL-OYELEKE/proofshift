@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { db } from "./db";
 import type { FileKind, FileMeta } from "@/lib/files";
-import type { DayPlan, FinalReview, Review, Role, Seniority, WorkSignals } from "@/lib/schemas";
+import type { DayPlan, FinalReview, FollowUpGrade, Review, Role, Seniority, WorkSignals } from "@/lib/schemas";
 import { joinScenario } from "@/lib/task-data";
 
 export type SimulationRow = {
@@ -42,6 +42,8 @@ export type SubmissionRow = {
   followup_started_at: string | null;
   followup_answer: string | null;
   followup_seconds: number | null;
+  followup_grade: FollowUpGrade | null;
+  followup_note: string | null;
   created_at: string;
 };
 export type UploadedFile = { name: string; mediaType: string; kind: FileKind; bytes: Uint8Array };
@@ -65,6 +67,13 @@ export async function listSimulations(userId: string) {
     .eq("owner_id", userId)
     .order("created_at", { ascending: false });
   return check(res, "list simulations") as Pick<SimulationRow, "id" | "role" | "seniority" | "status" | "current_day" | "created_at">[];
+}
+
+/** Proof link and headline numbers for each finished week, for the dashboard. */
+export async function listProofSummaries(userId: string) {
+  const res = await db().from("proofs").select("simulation_id, slug, snapshot").eq("owner_id", userId);
+  const rows = check(res, "list proofs") as { simulation_id: string; slug: string; snapshot: { averageScore?: number; finalReview?: { rating?: string } } | null }[];
+  return new Map(rows.map((r) => [r.simulation_id, { slug: r.slug, averageScore: r.snapshot?.averageScore ?? null, rating: r.snapshot?.finalReview?.rating ?? null }]));
 }
 
 export async function getBundle(userId: string, simulationId: string) {
@@ -106,7 +115,7 @@ export async function insertSimulation(userId: string, jobAd: string, seniority:
 export async function insertDay(userId: string, sim: SimulationRow, dayNumber: number, plan: DayPlan) {
   const dayRes = await db()
     .from("days")
-    .insert({ owner_id: userId, simulation_id: sim.id, day_number: dayNumber, focus: plan.focus, manager_brief: plan.managerBrief })
+    .insert({ owner_id: userId, simulation_id: sim.id, day_number: dayNumber, focus: plan.focus.trim().replace(/[.\s]+$/, ""), manager_brief: plan.managerBrief })
     .select("id")
     .single();
   const day = check(dayRes, "save day") as { id: string };
@@ -252,6 +261,16 @@ export async function answerFollowUp(userId: string, submissionId: string, answe
     .is("followup_answer", null)
     .select("id");
   return check(res, "save follow-up") as { id: string }[];
+}
+
+export async function saveFollowUpGrade(userId: string, submissionId: string, grade: FollowUpGrade, note: string) {
+  const res = await db()
+    .from("submissions")
+    .update({ followup_grade: grade, followup_note: note.slice(0, 500) })
+    .eq("id", submissionId)
+    .eq("owner_id", userId)
+    .select("id");
+  return check(res, "save follow-up grade") as { id: string }[];
 }
 
 /** Tasks whose latest attempt still has an unanswered follow-up question. */

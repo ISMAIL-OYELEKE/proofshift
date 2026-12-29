@@ -205,6 +205,14 @@ function mockFinal(text: string) {
   };
 }
 
+function mockFollowUpGrade(text: string) {
+  const answer = [...text.matchAll(/"""\n?([\s\S]*?)\n?"""/g)].at(-1)?.[1]?.trim() ?? "";
+  const words = answer.split(/\s+/).filter(Boolean).length;
+  if (words < 3) return { grade: "fail", reason: "The candidate did not give a real answer to the question." };
+  if (words < 10 || /don'?t know/i.test(answer)) return { grade: "weak", reason: "The answer was too brief to show the candidate understands the work." };
+  return { grade: "pass", reason: "The candidate explained the choice in their own words." };
+}
+
 function structured(options: LanguageModelV4CallOptions): string {
   const text = promptText(options);
   const schema = options.responseFormat?.type === "json" ? options.responseFormat.schema : undefined;
@@ -212,6 +220,7 @@ function structured(options: LanguageModelV4CallOptions): string {
   if (keys.includes("jobTitle")) return JSON.stringify(mockRole(text));
   if (keys.includes("managerBrief")) return JSON.stringify(mockDayPlan(text));
   if (keys.includes("verdict")) return JSON.stringify(mockReview(text));
+  if (keys.includes("grade")) return JSON.stringify(mockFollowUpGrade(text));
   if (keys.includes("reference")) return JSON.stringify(mockFinal(text));
   return "{}";
 }
