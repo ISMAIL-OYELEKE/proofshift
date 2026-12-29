@@ -16,14 +16,16 @@ const messages: Record<string, string> = {
 
 type Kind = "candidate" | "employer";
 const KINDS: { value: Kind; label: string; hint: string }[] = [
-  { value: "candidate", label: "I want to practise a job", hint: "Work a simulated first week and get a proof page" },
-  { value: "employer", label: "I am hiring", hint: "Give every applicant the same real tasks" },
+  { value: "candidate", label: "Practise a job", hint: "You work a simulated first week and leave with a proof page." },
+  { value: "employer", label: "I am hiring", hint: "You give every applicant the same real tasks and get a ranked list." },
 ];
 
 /** next is where to go after signing in: only a path inside this site, never another address. */
 export function AuthForm({ mode, next, startAs = "candidate", verified = false }: { mode: "login" | "signup"; next?: string; startAs?: Kind; verified?: boolean }) {
   const router = useRouter();
   const [kind, setKind] = useState<Kind>(startAs);
+  // Someone who came from an employer's job link is a candidate: no need to ask.
+  const fromJob = !!next?.startsWith("/j/");
   const suffix = next ? `?next=${encodeURIComponent(next)}` : "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,39 +79,42 @@ export function AuthForm({ mode, next, startAs = "candidate", verified = false }
   }
 
   return (
-    <AuthShell>
-      <h1 className="font-display text-4xl font-bold">{mode === "signup" ? "Create your account" : "Welcome back"}</h1>
-      <p className="mt-2 text-slate-600">{mode === "signup" ? (kind === "employer" ? "Free. Your first job link is ready in a few minutes." : "Free. Your first simulated week starts in a minute.") : "Sign in to continue."}</p>
-      <form onSubmit={onSubmit} className="mt-8 space-y-4">
-        {mode === "signup" && (
+    <AuthShell wide={mode === "signup"}>
+      <h1 className="font-display text-3xl font-bold sm:text-4xl">{mode === "signup" ? "Create your account" : "Welcome back"}</h1>
+      <p className="mt-2 text-slate-600">{mode === "signup" ? (fromJob ? "Free. Sign up to start the tasks for this job." : kind === "employer" ? "Free. Your first job link is ready in a few minutes." : "Free. Your first simulated week starts in a minute.") : "Sign in to continue."}</p>
+      <form onSubmit={onSubmit} className="mt-6 space-y-4">
+        {mode === "signup" && !fromJob && (
           <fieldset>
-            <legend className="text-sm font-medium">What brings you here?</legend>
-            <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+            <legend className="sr-only">What brings you here?</legend>
+            <div role="radiogroup" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
               {KINDS.map((k) => (
                 <button
                   key={k.value}
                   type="button"
-                  aria-pressed={kind === k.value}
+                  role="radio"
+                  aria-checked={kind === k.value}
                   onClick={() => setKind(k.value)}
-                  className={cx("rounded-2xl p-3.5 text-left ring-1 transition", kind === k.value ? "bg-ink text-white ring-ink" : "ring-slate-200 hover:ring-slate-400")}
+                  className={cx("rounded-lg px-3 py-2 text-sm font-semibold transition", kind === k.value ? "bg-ink text-white shadow-sm" : "text-slate-600 hover:text-ink")}
                 >
-                  <span className="block text-sm font-semibold">{k.label}</span>
-                  <span className={cx("mt-0.5 block text-xs leading-5", kind === k.value ? "text-white/65" : "text-slate-500")}>{k.hint}</span>
+                  {k.label}
                 </button>
               ))}
             </div>
+            <p className="mt-2 text-sm text-slate-500">{KINDS.find((k) => k.value === kind)?.hint}</p>
           </fieldset>
         )}
-        {mode === "signup" && (
+        <div className={cx("grid gap-4", mode === "signup" && "sm:grid-cols-2")}>
+          {mode === "signup" && (
+            <label className="block text-sm font-medium">
+              Full name
+              <input name="name" required autoComplete="name" className="field mt-1.5" />
+            </label>
+          )}
           <label className="block text-sm font-medium">
-            Full name
-            <input name="name" required autoComplete="name" className="field mt-1.5" />
+            Email
+            <input name="email" type="email" required autoComplete="email" className="field mt-1.5" />
           </label>
-        )}
-        <label className="block text-sm font-medium">
-          Email
-          <input name="email" type="email" required autoComplete="email" className="field mt-1.5" />
-        </label>
+        </div>
         <label className="block text-sm font-medium">
           <span className="flex items-baseline justify-between">
             Password
