@@ -60,7 +60,7 @@ export function ManagerChat({ taskId, managerName, initial, disabled }: { taskId
 
   return (
     <Card>
-      <p className="text-sm font-semibold">Ask {managerName.split(" ")[0]}</p>
+      <p className="font-display text-lg font-bold">Ask {managerName.split(" ")[0]}</p>
       <p className="text-xs text-slate-500">Questions about the task? Your manager will clarify, but won&apos;t do it for you.</p>
       {messages.length > 0 && (
         <div className="mt-4 max-h-80 space-y-2 overflow-y-auto">
@@ -69,7 +69,7 @@ export function ManagerChat({ taskId, managerName, initial, disabled }: { taskId
               <p
                 className={cx(
                   "max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2 text-sm",
-                  m.sender === "user" ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-800",
+                  m.sender === "user" ? "pop rounded-tr-sm bg-ink text-white" : "pop rounded-tl-sm bg-slate-100 text-slate-800",
                 )}
               >
                 {m.content || <Spinner />}
@@ -79,7 +79,7 @@ export function ManagerChat({ taskId, managerName, initial, disabled }: { taskId
           <div ref={endRef} />
         </div>
       )}
-      {error && <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      {error && <p className="pop mt-3 rounded-2xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
       {!disabled && (
         <form onSubmit={send} className="mt-4 flex gap-2">
           <input
@@ -87,7 +87,7 @@ export function ManagerChat({ taskId, managerName, initial, disabled }: { taskId
             onChange={(e) => setInput(e.target.value)}
             maxLength={1500}
             placeholder={`Message ${managerName.split(" ")[0]}…`}
-            className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
+            className="field min-w-0 flex-1 !rounded-full !px-4 text-sm"
           />
           <Button type="submit" disabled={busy || !input.trim()} variant="secondary">
             Send

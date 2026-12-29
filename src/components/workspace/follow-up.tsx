@@ -101,7 +101,7 @@ export function FollowUp({
 
   if (answer != null) {
     return (
-      <div className="mt-4 rounded-xl bg-slate-50 p-4">
+      <div className="mt-4 rounded-2xl bg-paper p-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Follow-up from {first}</p>
         <p className="mt-1 text-sm font-medium">{initialQuestion}</p>
         <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{answer}</p>
@@ -113,12 +113,12 @@ export function FollowUp({
 
   if (!startedAt) {
     return (
-      <div id="follow-up" className="mt-4 scroll-mt-24 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
-        <p className="text-sm font-semibold">{first} has one quick question about your answer</p>
-        <p className="mt-1 text-sm text-slate-700">
+      <div id="follow-up" className="pop mt-4 scroll-mt-32 rounded-3xl bg-ink p-5 text-white">
+        <p className="font-display text-lg font-bold">{first} has one quick question about your answer</p>
+        <p className="mt-1 text-sm text-white/70">
           You&apos;ll have {FOLLOWUP_SECONDS} seconds to reply in your own words, and pasting is turned off. Your answer counts: it shows employers you understand your own work, and it appears on your proof page with the question. If you are not sure, say what you do know.
         </p>
-        {error && <p className="mt-2 text-sm text-rose-700">{error}</p>}
+        {error && <p className="mt-2 text-sm text-rose-300">{error}</p>}
         <Button onClick={open} disabled={busy} className="mt-3">
           {busy ? <Spinner /> : "Show the question"}
         </Button>
@@ -127,12 +127,15 @@ export function FollowUp({
   }
 
   return (
-    <div id="follow-up" className="mt-4 scroll-mt-24 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
+    <div id="follow-up" className="mt-4 scroll-mt-32 overflow-hidden rounded-3xl bg-ink p-5 text-white">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">{first} asks</p>
-        <span className={left <= 15 ? "text-sm font-bold text-rose-600" : "text-sm font-semibold text-slate-700"}>{left}s</span>
+        <p className="text-xs font-semibold uppercase tracking-widest text-white/60">{first} asks</p>
+        <span className={left <= 15 ? "rounded-full bg-rose-500 px-3 py-1 text-sm font-bold tabular-nums text-white" : "pulse-ring rounded-full bg-lime px-3 py-1 text-sm font-bold tabular-nums text-ink"}>{left}s</span>
       </div>
-      <p className="mt-1 text-sm font-medium">{question}</p>
+      <div className="mt-3 h-1 rounded-full bg-white/10" aria-hidden>
+        <div className={left <= 15 ? "h-1 rounded-full bg-rose-500 transition-[width] duration-500 ease-linear" : "h-1 rounded-full bg-lime transition-[width] duration-500 ease-linear"} style={{ width: `${(left / FOLLOWUP_SECONDS) * 100}%` }} />
+      </div>
+      <p className="font-display mt-4 text-xl font-bold leading-snug">{question}</p>
       <textarea
         autoFocus
         value={text}
@@ -142,10 +145,13 @@ export function FollowUp({
         onDrop={(e) => e.preventDefault()}
         rows={4}
         placeholder="Type your answer…"
-        className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm focus:border-brand-600 focus:outline-none"
+        onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && text.trim() && !busy) void send();
+        }}
+        className="field mt-3 text-sm text-ink"
       />
-      {error && <p className="mt-2 text-sm text-rose-700">{error}</p>}
-      <div className="mt-2 flex justify-end">
+      {error && <p className="mt-2 text-sm text-rose-300">{error}</p>}
+      <div className="mt-3 flex justify-end">
         <Button onClick={send} disabled={busy || !text.trim()}>
           {busy ? <Spinner /> : "Send answer"}
         </Button>

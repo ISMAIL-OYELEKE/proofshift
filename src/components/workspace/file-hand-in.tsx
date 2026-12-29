@@ -48,7 +48,7 @@ export function FilePicker({ files, onAdd, onRemove }: { files: File[]; onAdd: (
         setOver(false);
         add(e.dataTransfer.files);
       }}
-      className={cx("mt-3 rounded-lg border border-dashed p-3 transition", over && !full ? "border-brand-600 bg-brand-50" : "border-slate-300")}
+      className={cx("mt-3 rounded-2xl border border-dashed p-4 transition", over && !full ? "scale-[1.01] border-brand-500 bg-brand-50" : "border-slate-300")}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-slate-600">
@@ -60,7 +60,7 @@ export function FilePicker({ files, onAdd, onRemove }: { files: File[]; onAdd: (
           type="button"
           disabled={full}
           onClick={() => input.current?.click()}
-          className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold ring-1 ring-slate-300 hover:ring-slate-400 disabled:opacity-50"
+          className="rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition hover:bg-night-2 disabled:opacity-50"
         >
           Attach files
         </button>
@@ -78,7 +78,7 @@ export function FilePicker({ files, onAdd, onRemove }: { files: File[]; onAdd: (
       {files.length > 0 && (
         <ul className="mt-2 space-y-1">
           {files.map((f, i) => (
-            <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1 text-xs">
+            <li key={`${f.name}-${i}`} className="pop flex items-center justify-between gap-2 rounded-xl bg-paper px-3 py-2 text-xs">
               <span className="truncate">
                 {f.name} <span className="text-slate-500">· {formatBytes(f.size)}</span>
                 {!readable(f) && <span className={needsExport ? "text-amber-700" : "text-slate-500"}> · kept on your proof page</span>}
@@ -91,7 +91,7 @@ export function FilePicker({ files, onAdd, onRemove }: { files: File[]; onAdd: (
         </ul>
       )}
       {needsExport && (
-        <p className="mt-2 rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
+        <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
           <span className="font-semibold">One more step.</span> Keep {unreadable.length === 1 ? "this file" : "these files"}: {unreadable.length === 1 ? "it goes" : "they go"} on your proof page. But your manager can&apos;t open{" "}
           {unreadable.map((f) => f.name).join(", ")}, so also attach a PDF or screenshot of it to be reviewed (in PowerPoint or Canva: File, then Download as PDF).
         </p>
@@ -110,7 +110,7 @@ export function FileList({ files, baseHref }: { files: ListedFile[]; baseHref: s
     <ul className="mt-3 grid gap-2 sm:grid-cols-2">
       {files.map((f) => (
         <li key={f.id}>
-          <a href={href(f)} target="_blank" rel="noreferrer" className="block rounded-lg p-2 ring-1 ring-slate-200 hover:ring-slate-400">
+          <a href={href(f)} target="_blank" rel="noreferrer" className="lift block rounded-2xl p-3 ring-1 ring-slate-200 hover:ring-slate-400">
             {f.mediaType.startsWith("image/") ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={href(f)} alt={f.name} className="mb-2 max-h-48 w-full rounded object-contain" />

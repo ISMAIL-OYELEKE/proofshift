@@ -25,7 +25,7 @@ export function PublishToggle({ slug, published }: { slug: string; published: bo
   }
 
   return (
-    <div className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm ${published ? "bg-slate-100 text-slate-600" : "bg-amber-50 text-amber-900 ring-1 ring-amber-200"}`}>
+    <div className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-3 text-sm ${published ? "bg-white text-slate-600 ring-1 ring-slate-200" : "bg-amber-50 text-amber-900 ring-1 ring-amber-200"}`}>
       <p>
         {published
           ? "Only you see this bar. Your page is public: anyone with the link can view it."

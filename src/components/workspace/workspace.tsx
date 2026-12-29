@@ -103,65 +103,77 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
   );
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm text-slate-500">
-            <Link href="/dashboard" className="hover:text-ink">
-              My weeks
-            </Link>{" "}
-            / {role.companyName}
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">{role.jobTitle}</h1>
-          <p className="text-sm text-slate-600">
-            {role.companyName}
-            {role.companyIsFictional ? " (simulated)" : ""} · {role.location} · Manager: {role.manager.name}, {role.manager.title}
-          </p>
+    <main className="mx-auto w-full max-w-6xl flex-1 px-3 pb-16 pt-4 sm:px-4">
+      <section className="night rise relative isolate overflow-hidden rounded-4xl p-5 text-white sm:p-8">
+        <div className="grid-lines absolute inset-0 -z-10" />
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm text-white/55">
+              <Link href="/dashboard" className="hover:text-white">
+                My weeks
+              </Link>{" "}
+              / {role.companyName}
+            </p>
+            <h1 className="font-display mt-2 text-3xl font-bold leading-[1.05] sm:text-5xl">{role.jobTitle}</h1>
+            <p className="mt-2 text-sm text-white/70">
+              {role.companyName}
+              {role.companyIsFictional ? " (simulated)" : ""} · {role.location} · Manager: {role.manager.name}, {role.manager.title}
+            </p>
+          </div>
+          {growth && (
+            <div className="pop rounded-3xl bg-lime px-5 py-4 text-ink">
+              <p className="text-xs font-medium text-ink/70">Growth after feedback</p>
+              <p className="font-display mt-0.5 text-2xl font-bold">
+                <span className={growth.gain >= 0 ? "" : "text-rose-700"}>
+                  {growth.gain >= 0 ? "+" : ""}
+                  {growth.gain} points
+                </span>
+              </p>
+              <p className="text-xs text-ink/70">
+                average on {growth.count} revised task{growth.count === 1 ? "" : "s"}
+              </p>
+            </div>
+          )}
         </div>
-        {growth && (
-          <Card className="!p-4">
-            <p className="text-xs font-medium text-slate-500">Growth after feedback</p>
-            <p className="mt-1 text-lg font-bold">
-              <span className={growth.gain >= 0 ? "text-brand-700" : "text-rose-600"}>
-                {growth.gain >= 0 ? "+" : ""}
-                {growth.gain} points
-              </span>
-            </p>
-            <p className="text-xs text-slate-500">
-              average on {growth.count} revised task{growth.count === 1 ? "" : "s"}
-            </p>
-          </Card>
-        )}
-      </div>
 
-      <ol className="mt-6 grid grid-cols-5 gap-2">
-        {[1, 2, 3, 4, 5].map((n) => {
-          const stat = dayStats.find((d) => d.day.day_number === n);
-          const active = n === current?.day.day_number;
-          return (
-            <li key={n}>
-              <button
-                type="button"
-                disabled={!stat}
-                onClick={() => {
-                  setDayNumber(n);
-                  setTaskId(undefined);
-                }}
-                className={cx(
-                  "w-full rounded-xl px-2 py-2.5 text-left ring-1 transition disabled:cursor-not-allowed disabled:opacity-50",
-                  active ? "bg-ink text-white ring-ink" : "bg-white ring-slate-200 hover:ring-slate-400",
-                )}
-              >
-                <span className="block text-xs font-medium opacity-70">Day {n}</span>
-                <span className="block truncate text-sm font-semibold">{stat ? (stat.done ? "Done" : stat.day.focus) : "Locked"}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+        <ol className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-5 sm:overflow-visible sm:px-0">
+          {[1, 2, 3, 4, 5].map((n) => {
+            const stat = dayStats.find((d) => d.day.day_number === n);
+            const active = n === current?.day.day_number;
+            return (
+              <li key={n} className="min-w-[8.5rem] flex-1 sm:min-w-0">
+                <button
+                  type="button"
+                  disabled={!stat}
+                  onClick={() => {
+                    setDayNumber(n);
+                    setTaskId(undefined);
+                  }}
+                  className={cx(
+                    "w-full rounded-2xl px-2 py-2.5 text-left ring-1 transition disabled:cursor-not-allowed sm:rounded-3xl sm:px-4 sm:py-3",
+                    active ? "bg-white text-ink ring-white" : stat ? "bg-white/8 ring-white/15 hover:bg-white/15" : "bg-transparent text-white/35 ring-white/10",
+                  )}
+                >
+                  <span className="flex items-center justify-between gap-1 text-xs font-medium opacity-70">
+                    Day {n}
+                    {stat?.done && (
+                      <span className={cx("grid size-4 place-items-center rounded-full", active ? "bg-ink text-lime" : "bg-lime text-ink")}>
+                        <svg viewBox="0 0 20 20" className="size-2.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M4 10.5l4 4 8-9" />
+                        </svg>
+                      </span>
+                    )}
+                  </span>
+                  <span className="block truncate text-sm font-semibold">{stat ? (stat.done ? "Done" : stat.day.focus) : "Locked"}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
 
       {!current ? (
-        <Card className="mt-6 flex items-center gap-3">
+        <Card className="mt-4 flex items-center gap-3">
           {error ? (
             <>
               <p className="text-sm text-rose-700">{error}</p>
@@ -177,11 +189,11 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
           )}
         </Card>
       ) : (
-        <div className="mt-6 grid gap-6 lg:grid-cols-[320px_1fr]">
-          <aside className="space-y-4">
+        <div className="mt-4 grid gap-4 lg:grid-cols-[320px_1fr] lg:gap-6">
+          <aside className="rise space-y-4 lg:sticky lg:top-20 lg:self-start">
             <Card>
               <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-700">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-lime">
                   {role.manager.name
                     .split(" ")
                     .map((p) => p[0])
@@ -203,8 +215,8 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
                     type="button"
                     onClick={() => setTaskId(t.id)}
                     className={cx(
-                      "w-full rounded-xl bg-white p-4 text-left ring-1 transition",
-                      task?.id === t.id ? "ring-2 ring-brand-600" : "ring-slate-200 hover:ring-slate-400",
+                      "w-full rounded-3xl bg-white p-4 text-left ring-1 transition",
+                      task?.id === t.id ? "shadow-[0_10px_30px_-18px_rgb(10_16_34/0.5)] ring-2 ring-ink" : "ring-slate-200 hover:ring-slate-400",
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -221,7 +233,7 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
             </ul>
 
             {sim.status === "active" && lastDay?.done && lastDayPending && current.day.id === lastDay.day.id && (
-              <div className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              <div className="pop rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">
                 <p>
                   {role.manager.name.split(" ")[0]} has a question waiting on {lastDayWaiting.length === 1 ? "this task" : "these tasks"}. Answer to {lastDay.day.day_number < 5 ? "start the next day" : "finish the week"}:
                 </p>
@@ -247,18 +259,18 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
                 )}
               </Button>
             )}
-            {error && current && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+            {error && current && <p className="pop rounded-2xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
           </aside>
 
           <section className="min-w-0 space-y-6">
             {sim.status === "active" && lastDay?.done && !lastDayPending && lastDay.day.day_number === 5 && <FinishWeek simulationId={sim.id} defaultName={defaultName} />}
             {proof && (
-              <Card className="bg-brand-50 ring-brand-500">
-                <p className="font-semibold">{proof.published ? "Week complete. Your proof page is live." : "Week complete. Your proof page is unpublished."}</p>
-                <p className="mt-1 text-sm text-slate-600">
+              <Card className="!bg-lime !ring-lime-deep">
+                <p className="font-display text-xl font-bold">{proof.published ? "Week complete. Your proof page is live." : "Week complete. Your proof page is unpublished."}</p>
+                <p className="mt-1 text-sm text-ink/75">
                   {proof.published ? "Share it with employers or add it to your CV and LinkedIn." : "Only you can see it. Open it to publish it again."}
                 </p>
-                <ButtonLink href={`/proof/${proof.slug}`} className="mt-3">
+                <ButtonLink href={`/proof/${proof.slug}`} variant="dark" className="mt-4">
                   View proof page
                 </ButtonLink>
               </Card>

@@ -120,14 +120,14 @@ export function TaskPanel({
 
   return (
     <div className="space-y-6">
-      <div className="sticky top-0 z-10 -my-3 bg-slate-50/95 py-3 backdrop-blur">
+      <div className="sticky top-[4.6rem] z-10 -my-2 rounded-full bg-paper/90 px-4 py-2 ring-1 ring-slate-200/70 backdrop-blur">
         <p className="truncate text-sm text-slate-600">
           Day {dayNumber} · {closed ? "Looking back at" : open ? "Working on" : "Reviewed:"} <span className="font-semibold text-ink">{task.title}</span>
         </p>
       </div>
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h2 className="text-xl font-bold tracking-tight">{task.title}</h2>
+          <h2 className="font-display text-2xl font-bold leading-tight">{task.title}</h2>
           <div className="flex gap-2">
             {latest ? <ScoreBadge score={latest.score} /> : <Badge>~{task.estimated_minutes} min</Badge>}
           </div>
@@ -146,11 +146,11 @@ export function TaskPanel({
             {looksLikeCsv(scenario.data) ? (
               <CsvTable csv={scenario.data} />
             ) : (
-              <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-mono text-xs text-slate-700">{scenario.data}</pre>
+              <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded-2xl bg-ink p-4 font-mono text-xs leading-5 text-slate-100">{scenario.data}</pre>
             )}
           </div>
         )}
-        <div className="mt-4 rounded-xl bg-slate-50 p-4">
+        <div className="mt-4 rounded-2xl bg-paper p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">What to hand in</p>
           <p className="mt-1 text-sm">{task.deliverable}</p>
           <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">A strong answer</p>
@@ -163,13 +163,13 @@ export function TaskPanel({
       </Card>
 
       {submissions.map((s) => (
-        <Card key={s.id}>
+        <Card key={s.id} className="pop">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold">{s.attempt === 1 ? "Your submission" : `Revision ${s.attempt - 1}`}</p>
             <ScoreBadge score={s.score} />
           </div>
           {s.content && (
-            <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm text-slate-700">{s.content}</pre>
+            <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-2xl bg-paper p-4 font-sans text-sm text-slate-700">{s.content}</pre>
           )}
           {s.files?.length > 0 && <FileList files={s.files} baseHref="/api/files" />}
           {s.review && <ReviewView review={s.review} managerName={managerName} />}
@@ -217,18 +217,29 @@ export function TaskPanel({
             }}
             rows={10}
             placeholder={latest ? "Use the feedback above to improve your answer…" : "Write your answer here, or attach your work below (drag it in or paste a screenshot) and add a short note…"}
-            className="mt-2 w-full rounded-lg border border-slate-300 p-3 font-mono text-sm focus:border-brand-600 focus:outline-none"
+            onKeyDown={(e) => {
+              // Ctrl or Cmd + Enter hands the work in.
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && ready && !busy) {
+                e.preventDefault();
+                void submit();
+              }
+            }}
+            className="field mt-2 font-mono text-sm"
           />
           <FilePicker
             files={files}
             onAdd={addFiles}
             onRemove={(i) => setFiles(files.filter((_, j) => j !== i))}
           />
-          {error && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+          {error && <p className="pop mt-2 rounded-2xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
           <div className="mt-3 flex items-center justify-between gap-3">
             <span className="text-xs text-slate-500">
               {draft.length.toLocaleString()} characters
               {files.length > 0 && ` · ${files.length} file${files.length === 1 ? "" : "s"}, ${formatBytes(totalBytes)}`}
+              <span className="hidden sm:inline">
+                {" "}
+                · <kbd className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">Ctrl</kbd> + <kbd className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">Enter</kbd> to submit
+              </span>
             </span>
             <Button onClick={submit} disabled={busy || !ready}>
               {busy ? (
@@ -258,7 +269,7 @@ function CsvTable({ csv }: { csv: string }) {
   const head = headerless ? null : rows[0];
   const body = headerless ? rows : rows.slice(1);
   return (
-    <div className="mt-1 max-h-80 overflow-auto rounded-lg ring-1 ring-slate-200">
+    <div className="mt-1 max-h-80 overflow-auto rounded-2xl ring-1 ring-slate-200">
       <table className="w-full text-left text-xs">
         {head && (
           <thead className="sticky top-0 bg-slate-100">

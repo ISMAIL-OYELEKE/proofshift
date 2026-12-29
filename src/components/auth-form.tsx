@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { backend } from "@/lib/backend-browser";
-import { Button, Card, Logo, Spinner } from "./ui";
+import { ArrowDot, Button, Logo, ScoreRing, Spinner } from "./ui";
 
 const messages: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "That email and password don't match.",
@@ -48,55 +48,75 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-12">
-      <div className="w-full max-w-sm">
-        <Link href="/" className="mb-6 flex justify-center">
-          <Logo className="text-lg" />
-        </Link>
-        <Card>
-          <h1 className="text-xl font-bold">{mode === "signup" ? "Create your account" : "Welcome back"}</h1>
-          <p className="mt-1 text-sm text-slate-600">{mode === "signup" ? "Free. Your first simulated week starts in a minute." : "Sign in to continue your week."}</p>
-          <form onSubmit={onSubmit} className="mt-6 space-y-4">
+    <main className="grid flex-1 lg:grid-cols-2">
+      <div className="p-2 sm:p-3 lg:order-2">
+        <section className="sky relative isolate flex h-44 flex-col justify-between overflow-hidden rounded-4xl p-6 text-white sm:p-8 lg:h-full lg:min-h-[calc(100vh-1.5rem)]">
+          <div className="cloud bottom-[-15%] left-[-15%] h-64 w-[36rem] opacity-90" />
+          <div className="cloud right-[-20%] top-[35%] h-56 w-[30rem] opacity-70" style={{ animationDelay: "-14s" }} />
+          <Link href="/" className="relative">
+            <Logo tone="light" />
+          </Link>
+          <div className="relative hidden lg:block">
+            <div className="floaty mb-10 w-72 rounded-3xl bg-white p-5 text-ink shadow-2xl">
+              <div className="flex items-center gap-3">
+                <ScoreRing score={88} size={64} stroke={7} />
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Review from your manager</p>
+                  <p className="text-sm font-semibold">Meets expectations</p>
+                </div>
+              </div>
+              <p className="mt-3 text-xs text-slate-600">&ldquo;Clear finding and a sensible next check. Tighten the summary and this is client-ready.&rdquo;</p>
+            </div>
+            <p className="font-display max-w-md text-4xl font-bold leading-[1.02]">Work the job before you get it.</p>
+            <p className="mt-3 max-w-sm text-white/85">Five days of real tasks from a real job ad. Honest reviews. A proof page employers can check.</p>
+          </div>
+        </section>
+      </div>
+      <div className="flex items-center justify-center px-5 py-10 lg:order-1">
+        <div className="rise w-full max-w-sm">
+          <h1 className="font-display text-4xl font-bold">{mode === "signup" ? "Create your account" : "Welcome back"}</h1>
+          <p className="mt-2 text-slate-600">{mode === "signup" ? "Free. Your first simulated week starts in a minute." : "Sign in to continue your week."}</p>
+          <form onSubmit={onSubmit} className="mt-8 space-y-4">
             {mode === "signup" && (
               <label className="block text-sm font-medium">
                 Full name
-                <input name="name" required autoComplete="name" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-brand-600 focus:outline-none" />
+                <input name="name" required autoComplete="name" className="field mt-1.5" />
               </label>
             )}
             <label className="block text-sm font-medium">
               Email
-              <input name="email" type="email" required autoComplete="email" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-brand-600 focus:outline-none" />
+              <input name="email" type="email" required autoComplete="email" className="field mt-1.5" />
             </label>
             <label className="block text-sm font-medium">
               Password
-              <input
-                name="password"
-                type="password"
-                required
-                minLength={8}
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-brand-600 focus:outline-none"
-              />
+              <input name="password" type="password" required minLength={8} autoComplete={mode === "signup" ? "new-password" : "current-password"} className="field mt-1.5" />
             </label>
-            {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
-            {info && <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">{info}</p>}
-            <Button type="submit" disabled={busy} className="w-full">
-              {busy && <Spinner />}
+            {error && <p className="pop rounded-2xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
+            {info && <p className="pop rounded-2xl bg-brand-50 px-4 py-2.5 text-sm text-brand-700">{info}</p>}
+            <Button type="submit" disabled={busy} className="group w-full !py-3 text-base">
+              {busy ? <Spinner /> : null}
               {mode === "signup" ? "Create account" : "Sign in"}
+              {!busy && <ArrowDot />}
             </Button>
           </form>
-        </Card>
-        <p className="mt-4 text-center text-sm text-slate-600">
-          {mode === "signup" ? (
-            <>
-              Already have an account? <Link href="/login" className="font-semibold text-brand-700">Sign in</Link>
-            </>
-          ) : (
-            <>
-              New here? <Link href="/signup" className="font-semibold text-brand-700">Create an account</Link>
-            </>
-          )}
-        </p>
+          <p className="mt-6 text-center text-sm text-slate-600">
+            {mode === "signup" ? (
+              <>
+                Already have an account?{" "}
+                <Link href="/login" className="font-semibold text-brand-700 hover:underline">
+                  Sign in
+                </Link>
+              </>
+            ) : (
+              <>
+                New here?{" "}
+                <Link href="/signup" className="font-semibold text-brand-700 hover:underline">
+                  Create an account
+                </Link>
+              </>
+            )}
+          </p>
+        </div>
       </div>
     </main>
   );

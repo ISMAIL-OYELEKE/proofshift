@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyLinkButton } from "@/components/copy-link-button";
-import { Badge, Card, Logo, ScoreBadge } from "@/components/ui";
+import { Badge, Card, Logo, ScoreBadge, ScoreRing } from "@/components/ui";
+import { Confetti, Reveal } from "@/components/motion";
 import { getUser } from "@/lib/server/auth";
 import { getProofBySlug } from "@/lib/server/data";
 import { FileList } from "@/components/workspace/file-hand-in";
@@ -46,15 +47,17 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
   const issued = new Date(s.issuedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10">
-      <div className="flex items-center justify-between gap-4">
-        <Link href="/">
-          <Logo />
+    <main className="mx-auto w-full max-w-4xl flex-1 px-3 pb-16 pt-4 sm:px-4">
+      <Confetti when="new" />
+      <div className="flex items-center justify-between gap-4 px-2">
+        <Link href="/" className="shrink-0">
+          <Logo className="text-base sm:text-lg" />
         </Link>
         <div className="flex items-center gap-2">
           {isOwner && (
-            <Link href={`/sim/${proof.simulation_id}`} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-ink">
-              Back to my week
+            <Link href={`/sim/${proof.simulation_id}`} className="whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-900/5 hover:text-ink sm:px-4">
+              <span className="sm:hidden">My week</span>
+              <span className="hidden sm:inline">Back to my week</span>
             </Link>
           )}
           {proof.published && <CopyLinkButton />}
@@ -63,74 +66,88 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
 
       {isOwner && <PublishToggle slug={proof.slug} published={proof.published} />}
 
-      <Card className="mt-6">
-        <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">Proof of work · simulated first week</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">{s.candidateName}</h1>
-        <p className="mt-1 text-lg text-slate-700">
-          {s.role.jobTitle} · {s.role.companyName}
-          {s.role.companyIsFictional ? " (simulated company)" : ""}
-        </p>
-        <p className="text-sm text-slate-500">
-          {s.role.industry} · {s.role.location} · {s.seniority} level · completed {issued}
-        </p>
+      <section className="night rise relative isolate mt-4 overflow-hidden rounded-4xl p-6 text-white sm:p-10">
+        <div className="grid-lines absolute inset-0 -z-10" />
+        <p className="text-xs font-semibold uppercase tracking-widest text-lime">Proof of work · simulated first week</p>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-6">
+          <div className="min-w-0">
+            <h1 className="font-display text-4xl font-bold leading-none sm:text-6xl">{s.candidateName}</h1>
+            <p className="mt-3 text-lg text-white/85">
+              {s.role.jobTitle} · {s.role.companyName}
+              {s.role.companyIsFictional ? " (simulated company)" : ""}
+            </p>
+            <p className="mt-1 text-sm text-white/55">
+              {s.role.industry} · {s.role.location} · {s.seniority} level · completed {issued}
+            </p>
+          </div>
+          <ScoreRing score={s.averageScore} size={128} stroke={11} tone="dark" label="average" />
+        </div>
 
-        <div className={`mt-6 grid gap-3 ${ex ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
-          <div className="rounded-xl bg-slate-50 p-4">
-            <p className="text-xs font-medium text-slate-500">Overall rating</p>
-            <p className="mt-1 text-xl font-bold">{fr.rating}</p>
+        <div className={`mt-8 grid gap-2 sm:gap-3 ${ex ? "grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
+          <div className="rounded-3xl bg-lime p-4 text-ink">
+            <p className="text-xs font-medium text-ink/70">Overall rating</p>
+            <p className="font-display mt-1 text-2xl font-bold">{fr.rating}</p>
           </div>
-          <div className="rounded-xl bg-slate-50 p-4">
-            <p className="text-xs font-medium text-slate-500">Average task score</p>
-            <p className="mt-1 text-xl font-bold">{s.averageScore}/100</p>
+          <div className="rounded-3xl bg-white/8 p-4 ring-1 ring-white/10">
+            <p className="text-xs font-medium text-white/55">Average task score</p>
+            <p className="font-display mt-1 text-2xl font-bold">{s.averageScore}/100</p>
           </div>
-          <div className="rounded-xl bg-slate-50 p-4">
-            <p className="text-xs font-medium text-slate-500">Growth after feedback</p>
+          <div className="rounded-3xl bg-white/8 p-4 ring-1 ring-white/10">
+            <p className="text-xs font-medium text-white/55">Growth after feedback</p>
             {growth ? (
               <>
-                <p className="mt-1 text-xl font-bold">
-                  <span className={growth.gain >= 0 ? "text-brand-700" : "text-rose-600"}>
+                <p className="font-display mt-1 text-2xl font-bold">
+                  <span className={growth.gain >= 0 ? "text-lime" : "text-rose-400"}>
                     {growth.gain >= 0 ? "+" : ""}
                     {growth.gain} points
                   </span>
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-white/55">
                   average on {growth.count} revised task{growth.count === 1 ? "" : "s"}
                 </p>
               </>
             ) : (
-              <p className="mt-1 text-xl font-bold">No revisions</p>
+              <p className="font-display mt-1 text-2xl font-bold">No revisions</p>
             )}
           </div>
           {ex && (
-            <div className="rounded-xl bg-slate-50 p-4">
-              <p className="text-xs font-medium text-slate-500">Explained their work</p>
-              <p className="mt-1 text-xl font-bold">
-                <span className={ex.failed * 3 >= ex.total && ex.total > 0 ? "text-rose-600" : ex.passed * 3 >= ex.total * 2 ? "text-brand-700" : "text-amber-700"}>
+            <div className="rounded-3xl bg-white/8 p-4 ring-1 ring-white/10">
+              <p className="text-xs font-medium text-white/55">Explained their work</p>
+              <p className="font-display mt-1 text-2xl font-bold">
+                <span className={ex.failed * 3 >= ex.total && ex.total > 0 ? "text-rose-400" : ex.passed * 3 >= ex.total * 2 ? "text-lime" : "text-amber-300"}>
                   {ex.passed} of {ex.total}
                 </span>
               </p>
-              <p className="text-xs text-slate-500">surprise questions answered well{ex.failed > 0 ? ` · ${ex.failed} not answered` : ""}</p>
+              <p className="text-xs text-white/55">surprise questions answered well{ex.failed > 0 ? ` · ${ex.failed} not answered` : ""}</p>
             </div>
           )}
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm">
-          {intact ? <Badge tone="green">Verified</Badge> : <Badge tone="red">Record changed</Badge>}
-          <span className="text-slate-600">
-            Verification code <span className="font-mono font-semibold text-ink">{formatCode(proof.verification_code)}</span>
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-3xl bg-white/8 px-4 py-3 text-sm ring-1 ring-white/10">
+          {intact ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-lime px-3 py-1 text-xs font-bold text-ink">
+              <svg viewBox="0 0 20 20" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M4 10.5l4 4 8-9" />
+              </svg>
+              Verified
+            </span>
+          ) : (
+            <Badge tone="red">Record changed</Badge>
+          )}
+          <span className="text-white/70">
+            Verification code <span className="font-mono font-semibold text-white">{formatCode(proof.verification_code)}</span>
           </span>
-          <span className="text-slate-500">
-            {intact ? "· Issued by ProofShift and unchanged since." : "· This record no longer matches what ProofShift issued."}
-          </span>
+          <span className="text-white/50">{intact ? "· Issued by ProofShift and unchanged since." : "· This record no longer matches what ProofShift issued."}</span>
         </div>
-      </Card>
+      </section>
 
-      <Card className="mt-6">
-        <h2 className="text-lg font-semibold">Manager&apos;s review</h2>
+      <Reveal className="mt-4">
+      <Card>
+        <h2 className="font-display text-2xl font-bold">Manager&apos;s review</h2>
         <p className="mt-1 text-sm text-slate-500">
           {s.role.managerName}, {s.role.managerTitle} (AI manager persona)
         </p>
-        <blockquote className="mt-4 border-l-4 border-brand-500 pl-4 text-slate-700">{fr.reference}</blockquote>
+        <blockquote className="mt-4 rounded-3xl bg-paper p-5 text-lg leading-relaxed text-slate-800">&ldquo;{fr.reference}&rdquo;</blockquote>
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">Strengths</p>
@@ -150,9 +167,11 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
           </div>
         </div>
       </Card>
+      </Reveal>
 
-      <Card className="mt-6">
-        <h2 className="text-lg font-semibold">Skills demonstrated</h2>
+      <Reveal className="mt-4">
+      <Card>
+        <h2 className="font-display text-2xl font-bold">Skills demonstrated</h2>
         <ul className="mt-4 space-y-4">
           {fr.skillLevels.map((k) => (
             <li key={k.skill}>
@@ -160,17 +179,19 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
                 <span className="font-medium">{k.skill}</span>
                 <span className="text-slate-500">{k.level}/5</span>
               </div>
-              <div className="mt-1 h-2 rounded-full bg-slate-100">
-                <div className="h-2 rounded-full bg-brand-500" style={{ width: `${(k.level / 5) * 100}%` }} />
+              <div className="mt-1 h-2.5 rounded-full bg-slate-100">
+                <div className="bar-grow h-2.5 rounded-full bg-brand-500" style={{ width: `${(k.level / 5) * 100}%` }} />
               </div>
               <p className="mt-1 text-xs text-slate-500">{k.evidence}</p>
             </li>
           ))}
         </ul>
       </Card>
+      </Reveal>
 
-      <Card className="mt-6">
-        <h2 className="text-lg font-semibold">The work</h2>
+      <Reveal className="mt-4">
+      <Card>
+        <h2 className="font-display text-2xl font-bold">The work</h2>
         <p className="mt-1 text-sm text-slate-500">Every task from the week. Click a task to read the candidate&apos;s own submission. Two scores (like 50 → 75) mean the task was revised once after the manager&apos;s feedback. Time on task and typed versus pasted text are recorded by the browser and shown as plain facts. After each review the manager asked a surprise question about the candidate&apos;s own answer, to be answered within 90 seconds with pasting turned off. Each answer is marked on whether it explains their work; a task whose question was not really answered can score at most 50.</p>
         <div className="mt-4 space-y-6">
           {s.days.map((d) => (
@@ -181,7 +202,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
               <ul className="mt-2 space-y-2">
                 {d.tasks.map((t) => (
                   <li key={t.title}>
-                    <details className="group rounded-xl ring-1 ring-slate-200">
+                    <details className="group rounded-2xl ring-1 ring-slate-200 transition open:bg-paper/60 hover:ring-slate-400">
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3">
                         <span className="text-sm font-medium">{t.title}</span>
                         <span className="flex shrink-0 items-center gap-2">
@@ -206,11 +227,11 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
                           </p>
                         )}
                         {t.submission && (
-                          <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm text-slate-700">{t.submission}</pre>
+                          <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-2xl bg-white p-4 font-sans text-sm text-slate-700 ring-1 ring-slate-200">{t.submission}</pre>
                         )}
                         {t.files && t.files.length > 0 && <FileList files={t.files} baseHref={proof.published ? `/proof/${proof.slug}/files` : "/api/files"} />}
                         {t.followUp && (
-                          <div className="mt-3 rounded-lg bg-amber-50 p-3">
+                          <div className="mt-3 rounded-2xl bg-amber-50 p-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Surprise follow-up from the manager</p>
                               {t.followUp.grade === "pass" && <Badge tone="green">Explained their work</Badge>}
@@ -239,9 +260,11 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
           ))}
         </div>
       </Card>
+      </Reveal>
 
-      <Card className="mt-6">
-        <h2 className="text-lg font-semibold">Next steps</h2>
+      <Reveal className="mt-4">
+      <Card>
+        <h2 className="font-display text-2xl font-bold">Next steps</h2>
         <ul className="mt-3 space-y-2 text-sm text-slate-700">
           {fr.nextSteps.map((n) => (
             <li key={n.step}>
@@ -250,6 +273,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
           ))}
         </ul>
       </Card>
+      </Reveal>
 
       <p className="mt-8 text-center text-xs text-slate-500">
         ProofShift simulates a realistic first week from a real job ad. Tasks and reviews are AI-generated; the submissions are the candidate&apos;s own work.{" "}

@@ -7,6 +7,7 @@ export function CopyLinkButton() {
   return (
     <Button
       variant="secondary"
+      className="whitespace-nowrap"
       onClick={async () => {
         await navigator.clipboard.writeText(window.location.href);
         setCopied(true);
