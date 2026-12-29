@@ -76,7 +76,7 @@ export const ReviewSchema = z.object({
   followUpQuestion: z
     .string()
     .describe(
-      "One short question about a specific choice, number or claim in THEIR submission that only the person who did the work could answer in two or three sentences, such as why they chose something or what they would check next. Not a request to redo the task.",
+      "One short question about a specific choice, number or claim in THEIR submission that only the person who did the work could answer in two or three sentences. Ask why they did something or how a part of their work behaves, starting with words like \"Why did you\" or \"How does your\". Never ask for facts they were not given, never ask them to confirm something a teammate would know, and never ask them to redo or extend the task.",
     ),
 });
 export type Review = z.infer<typeof ReviewSchema>;
@@ -133,6 +133,11 @@ export function tidyDayPlan(p: DayPlan): DayPlan {
       estimatedMinutes: clamp(t.estimatedMinutes, 10, 90),
     })),
   };
+}
+
+/** The label always follows the score, so a review can't say "Exceeds" beside an 85. */
+export function verdictFor(score: number): Review["verdict"] {
+  return score >= 90 ? "exceeds" : score >= 70 ? "meets" : "needs_work";
 }
 
 export function tidyReview(r: Review): Review {

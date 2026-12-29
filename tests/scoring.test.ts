@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FOLLOWUP_FAIL_CAP, capRating, cappedScore, obviouslyEmpty, ratingCeiling } from "../src/lib/followup.ts";
 import { describeSignals, revisionGrowth } from "../src/lib/growth.ts";
-import { tidyDayPlan, tidyFinalReview, tidyReview } from "../src/lib/schemas.ts";
+import { tidyDayPlan, tidyFinalReview, tidyReview, verdictFor } from "../src/lib/schemas.ts";
+import { filterHitMessage, findFilterHit } from "../src/lib/host-filter.ts";
 import { classifyFile, isGradable } from "../src/lib/files.ts";
 import { looksLikeCsv, joinScenario, splitScenario } from "../src/lib/task-data.ts";
 
@@ -103,4 +104,20 @@ test("task material is stored with the scenario and read back intact", () => {
   assert.deepEqual(splitScenario("No data here."), { text: "No data here.", data: "" });
   assert.equal(looksLikeCsv("a,b\n1,2\n3,4"), true);
   assert.equal(looksLikeCsv("Price: N500, sold in Lagos\nAudience: families"), false);
+});
+
+test("the review label follows the score", () => {
+  assert.equal(verdictFor(95), "exceeds");
+  assert.equal(verdictFor(90), "exceeds");
+  assert.equal(verdictFor(85), "meets");
+  assert.equal(verdictFor(70), "meets");
+  assert.equal(verdictFor(69), "needs_work");
+});
+
+test("a parent-folder path is found before the host's filter blocks it", () => {
+  assert.equal(findFilterHit("import { db } from './db';", "a.ts"), null);
+  assert.equal(findFilterHit("See the notes... then continue.", "Your answer"), null);
+  const hit = findFilterHit("line one\nimport { db } from '../db';", "a.ts");
+  assert.deepEqual(hit, { where: "a.ts", line: 2, text: "import { db } from '../db';" });
+  assert.match(filterHitMessage(hit!), /a\.ts, line 2/);
 });

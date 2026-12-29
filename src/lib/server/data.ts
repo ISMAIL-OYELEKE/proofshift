@@ -69,23 +69,23 @@ export async function listSimulations(userId: string) {
   return check(res, "list simulations") as Pick<SimulationRow, "id" | "role" | "seniority" | "status" | "current_day" | "created_at">[];
 }
 
-type ProofSummary = { simulation_id: string; slug: string; published: boolean; averageScore: number | null; rating: string | null };
+type ProofSummary = { simulation_id: string; slug: string; published: boolean; created_at: string; averageScore: number | null; rating: string | null };
 
 /** Proof link and headline numbers for each finished week, for the dashboard. */
 export async function listProofSummaries(userId: string) {
   // Ask only for the two numbers the cards show, not the whole proof record.
   const lean = await db()
     .from("proofs")
-    .select("simulation_id, slug, published, averageScore:snapshot->averageScore, rating:snapshot->finalReview->>rating")
+    .select("simulation_id, slug, published, created_at, averageScore:snapshot->averageScore, rating:snapshot->finalReview->>rating")
     .eq("owner_id", userId);
   let rows: ProofSummary[];
   if (!lean.error) {
     rows = (lean.data ?? []) as unknown as ProofSummary[];
   } else {
     // If the data API can't pick fields out of the record, read it whole.
-    const full = await db().from("proofs").select("simulation_id, slug, published, snapshot").eq("owner_id", userId);
-    const data = check(full, "list proofs") as { simulation_id: string; slug: string; published: boolean; snapshot: { averageScore?: number; finalReview?: { rating?: string } } | null }[];
-    rows = data.map((r) => ({ simulation_id: r.simulation_id, slug: r.slug, published: r.published, averageScore: r.snapshot?.averageScore ?? null, rating: r.snapshot?.finalReview?.rating ?? null }));
+    const full = await db().from("proofs").select("simulation_id, slug, published, created_at, snapshot").eq("owner_id", userId);
+    const data = check(full, "list proofs") as { simulation_id: string; slug: string; published: boolean; created_at: string; snapshot: { averageScore?: number; finalReview?: { rating?: string } } | null }[];
+    rows = data.map((r) => ({ simulation_id: r.simulation_id, slug: r.slug, published: r.published, created_at: r.created_at, averageScore: r.snapshot?.averageScore ?? null, rating: r.snapshot?.finalReview?.rating ?? null }));
   }
   return new Map(rows.map((r) => [r.simulation_id, r]));
 }
@@ -168,6 +168,7 @@ export async function saveSubmission(
   review: Review,
   uploads: UploadedFile[] = [],
   signals: WorkSignals | null = null,
+  carried: Pick<SubmissionRow, "followup_started_at" | "followup_answer" | "followup_seconds" | "followup_grade" | "followup_note"> | null = null,
 ) {
   const files: (FileMeta & { data: string })[] = uploads.map((f) => {
     const buf = Buffer.from(f.bytes);
@@ -184,7 +185,7 @@ export async function saveSubmission(
   const meta: FileMeta[] = files.map(({ data: _data, ...m }) => m);
   const res = await db()
     .from("submissions")
-    .insert({ owner_id: userId, simulation_id: task.simulation_id, task_id: task.id, attempt, content, review, score: review.score, files: meta, signals })
+    .insert({ owner_id: userId, simulation_id: task.simulation_id, task_id: task.id, attempt, content, review, score: review.score, files: meta, signals, ...(carried ?? {}) })
     .select("*")
     .single();
   const row = check(res, "save submission") as SubmissionRow;

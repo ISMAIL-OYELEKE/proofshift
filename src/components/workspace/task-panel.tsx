@@ -9,6 +9,7 @@ import { looksLikeCsv, splitScenario } from "@/lib/task-data";
 import { FileList, FilePicker, shrinkImage } from "./file-hand-in";
 import { FollowUp } from "./follow-up";
 import type { WorkSignals } from "@/lib/schemas";
+import { apiError, filterHitMessage, findFilterHit } from "@/lib/host-filter";
 import { MAX_FILES, MAX_TOTAL_BYTES, classifyFile, formatBytes, isGradable } from "@/lib/files";
 
 const MAX_ATTEMPTS = 2;
@@ -89,6 +90,13 @@ export function TaskPanel({
     setBusy(true);
     setError(null);
     try {
+      // The host's firewall blocks "../" anywhere in a hand-in. Catch it here and say so.
+      let hit = findFilterHit(draft, "Your answer");
+      for (const f of files) {
+        if (hit) break;
+        if (classifyFile(f.name, f.type).kind === "text") hit = findFilterHit(await f.text(), f.name);
+      }
+      if (hit) throw new Error(filterHitMessage(hit));
       const form = new FormData();
       form.set("content", draft);
       form.set("activeSeconds", String(signals.current.activeSeconds));
@@ -96,8 +104,7 @@ export function TaskPanel({
       form.set("pastedChars", String(signals.current.pastedChars));
       for (const f of files) form.append("files", f);
       const res = await fetch(`/api/tasks/${task.id}/submit`, { method: "POST", body: form });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error ?? "Something went wrong.");
+      if (!res.ok) throw new Error(await apiError(res, "Something went wrong. Your work is still here: please try again."));
       setDraft("");
       setFiles([]);
       signals.current = { activeSeconds: 0, typedChars: 0, pastedChars: 0 };
@@ -166,7 +173,7 @@ export function TaskPanel({
           )}
           {s.files?.length > 0 && <FileList files={s.files} baseHref="/api/files" />}
           {s.review && <ReviewView review={s.review} managerName={managerName} />}
-          {s.review?.followUpQuestion && (s.id === latest?.id || s.followup_answer != null) && (
+          {s.review?.followUpQuestion && (s.id === latest?.id || (s.followup_answer != null && s.review.followUpQuestion !== latest?.review?.followUpQuestion)) && (
             <FollowUp
               submissionId={s.id}
               managerName={managerName}

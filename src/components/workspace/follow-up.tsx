@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { FOLLOWUP_MAX_CHARS, FOLLOWUP_SECONDS } from "@/lib/followup";
+import { apiError } from "@/lib/host-filter";
 import { Button, Spinner } from "../ui";
 
 async function call(submissionId: string, body: unknown) {
@@ -10,9 +11,8 @@ async function call(submissionId: string, body: unknown) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
-  return data;
+  if (!res.ok) throw new Error(await apiError(res, "Something went wrong."));
+  return res.json();
 }
 
 /**
@@ -105,7 +105,7 @@ export function FollowUp({
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Follow-up from {first}</p>
         <p className="mt-1 text-sm font-medium">{initialQuestion}</p>
         <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{answer}</p>
-        <p className="mt-1 text-xs text-slate-500">Answered in {seconds}s, typed without pasting</p>
+        <p className="mt-1 text-xs text-slate-500">{answer === "(no answer)" ? `No answer within the ${FOLLOWUP_SECONDS} seconds` : `Answered in ${seconds}s, typed without pasting`}</p>
       </div>
     );
   }

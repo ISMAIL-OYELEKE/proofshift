@@ -36,7 +36,7 @@ Growth is measured on revisions (the same task before and after the manager's fe
 
 **Honest work signals, no proctoring.** After each review the manager asks one surprise question about the candidate's own answer, timed on the server with pasting turned off. The answer is graded on whether it explains their work: a failed answer caps that task at 50, and the proof page shows how many they could explain. Time on task and typed versus pasted text are shown as plain facts.
 
-**Platform limits handled.** Amplify server functions have a 60-second limit, so the week is generated one day at a time and manager chat replies are streamed.
+**Platform limits handled.** Amplify server functions have a 60-second limit, so the week is generated one day at a time and manager chat replies are streamed. Amplify's managed firewall rejects request bodies that contain a parent-folder path (`../`), which is common in code hand-ins and cannot be tuned on the free plan, so the app checks for it in the browser and tells the candidate which line to change, or to attach a screenshot or PDF of the code instead.
 
 ```
 migrations/                      SQL schema, grants and RLS policies

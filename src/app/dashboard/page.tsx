@@ -41,7 +41,7 @@ export default async function Dashboard() {
                     <Link href={`/sim/${s.id}`} className="block flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <Badge tone={s.status === "completed" ? "green" : "slate"}>{s.status === "completed" ? "Completed" : `Day ${s.current_day} of 5`}</Badge>
-                        <span className="text-xs text-slate-500">{new Date(s.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+                        <span className="text-xs text-slate-500">{new Date(s.status === "completed" && proof ? proof.created_at : s.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
                       </div>
                       <h2 className="mt-3 font-semibold">{s.role.jobTitle}</h2>
                       <p className="text-sm text-slate-600">

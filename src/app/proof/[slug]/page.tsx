@@ -9,7 +9,7 @@ import { FileList } from "@/components/workspace/file-hand-in";
 import { describeSignals, revisionGrowth } from "@/lib/growth";
 import { codeMatches, formatCode } from "@/lib/server/proof";
 import type { ProofSnapshot } from "@/lib/schemas";
-import { FOLLOWUP_LATE_SECONDS } from "@/lib/followup";
+import { FOLLOWUP_LATE_SECONDS, FOLLOWUP_SECONDS } from "@/lib/followup";
 import { PublishToggle } from "@/components/publish-toggle";
 
 async function load(slug: string) {
@@ -220,7 +220,10 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
                             <p className="mt-1 text-sm font-medium">{t.followUp.question}</p>
                             <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{t.followUp.answer ?? "Not answered"}</p>
                             {t.followUp.note && <p className="mt-1 text-xs italic text-slate-600">{t.followUp.note}</p>}
-                            {t.followUp.seconds != null && (
+                            {t.followUp.seconds != null && t.followUp.answer === "(no answer)" && (
+                              <p className="mt-1 text-xs text-slate-500">No answer within the {FOLLOWUP_SECONDS} seconds</p>
+                            )}
+                            {t.followUp.seconds != null && t.followUp.answer !== "(no answer)" && (
                               <p className="mt-1 text-xs text-slate-500">
                                 Typed in {t.followUp.seconds}s{t.followUp.seconds > FOLLOWUP_LATE_SECONDS ? ", after the 90-second limit" : ""}, pasting turned off
                               </p>

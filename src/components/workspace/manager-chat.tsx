@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { MessageRow } from "@/lib/server/data";
+import { apiError } from "@/lib/host-filter";
 import { Button, Card, Spinner, cx } from "../ui";
 
 type Msg = { id: string; sender: "user" | "manager"; content: string };
@@ -34,8 +35,7 @@ export function ManagerChat({ taskId, managerName, initial, disabled }: { taskId
         body: JSON.stringify({ message: text }),
       });
       if (!res.ok || !res.body) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error ?? "Your message didn't send.");
+        throw new Error(await apiError(res, "Your message didn't send."));
       }
       delivered = true;
       const reader = res.body.getReader();

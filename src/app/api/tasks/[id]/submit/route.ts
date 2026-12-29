@@ -4,7 +4,7 @@ import { userOr401 } from "@/lib/server/auth";
 import { getSimulation, getTask, listSubmissions, saveSubmission, type UploadedFile } from "@/lib/server/data";
 import { LIMITS } from "@/lib/server/limits";
 import { reviewInstructions } from "@/lib/server/prompts";
-import { ReviewSchema, tidyReview } from "@/lib/schemas";
+import { ReviewSchema, tidyReview, verdictFor } from "@/lib/schemas";
 import { MAX_FILES, MAX_TOTAL_BYTES, classifyFile, formatBytes, isGradable } from "@/lib/files";
 
 export const maxDuration = 60;
@@ -95,8 +95,25 @@ ${textFiles.join("\n\n")}`,
     });
     const raw = tidyReview(untidy);
     // Backstop: models can be generous with off-topic work, so cap it in code.
-    const review = raw.addressesTask ? raw : { ...raw, score: Math.min(raw.score, 15), verdict: "needs_work" as const };
-    const row = await saveSubmission(user.id, task, previous.length + 1, content, review, uploads, signals);
+    const capped = raw.addressesTask ? raw : { ...raw, score: Math.min(raw.score, 15) };
+    // One surprise question per task: if the first attempt's question was
+    // answered, it stays with the task and the revision does not get a new one.
+    const answered = last?.review?.followUpQuestion && last.followup_answer != null ? last : null;
+    const review = {
+      ...capped,
+      verdict: verdictFor(capped.score),
+      followUpQuestion: answered ? answered.review!.followUpQuestion : capped.followUpQuestion,
+    };
+    const carried = answered
+      ? {
+          followup_started_at: answered.followup_started_at,
+          followup_answer: answered.followup_answer,
+          followup_seconds: answered.followup_seconds,
+          followup_grade: answered.followup_grade,
+          followup_note: answered.followup_note,
+        }
+      : null;
+    const row = await saveSubmission(user.id, task, previous.length + 1, content, review, uploads, signals, carried);
     return Response.json({ submission: { id: row.id, score: row.score } });
   } catch (err) {
     // The database allows one submission per attempt: this one lost a race with another click.
