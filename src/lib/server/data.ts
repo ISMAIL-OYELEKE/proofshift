@@ -69,14 +69,24 @@ export async function listSimulations(userId: string) {
   return check(res, "list simulations") as Pick<SimulationRow, "id" | "role" | "seniority" | "status" | "current_day" | "created_at">[];
 }
 
+type ProofSummary = { simulation_id: string; slug: string; published: boolean; averageScore: number | null; rating: string | null };
+
 /** Proof link and headline numbers for each finished week, for the dashboard. */
 export async function listProofSummaries(userId: string) {
-  // Only the two numbers the cards show, not the whole proof record.
-  const res = await db()
+  // Ask only for the two numbers the cards show, not the whole proof record.
+  const lean = await db()
     .from("proofs")
     .select("simulation_id, slug, published, averageScore:snapshot->averageScore, rating:snapshot->finalReview->>rating")
     .eq("owner_id", userId);
-  const rows = check(res, "list proofs") as unknown as { simulation_id: string; slug: string; published: boolean; averageScore: number | null; rating: string | null }[];
+  let rows: ProofSummary[];
+  if (!lean.error) {
+    rows = (lean.data ?? []) as unknown as ProofSummary[];
+  } else {
+    // If the data API can't pick fields out of the record, read it whole.
+    const full = await db().from("proofs").select("simulation_id, slug, published, snapshot").eq("owner_id", userId);
+    const data = check(full, "list proofs") as { simulation_id: string; slug: string; published: boolean; snapshot: { averageScore?: number; finalReview?: { rating?: string } } | null }[];
+    rows = data.map((r) => ({ simulation_id: r.simulation_id, slug: r.slug, published: r.published, averageScore: r.snapshot?.averageScore ?? null, rating: r.snapshot?.finalReview?.rating ?? null }));
+  }
   return new Map(rows.map((r) => [r.simulation_id, r]));
 }
 
