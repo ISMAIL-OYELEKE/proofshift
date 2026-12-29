@@ -181,7 +181,7 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
             <>
               <p className="text-sm text-rose-700">{error}</p>
               <Button onClick={nextDay} disabled={busy} variant="secondary">
-                Try again
+                {busy ? "Trying again…" : "Try again"}
               </Button>
             </>
           ) : (

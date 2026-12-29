@@ -1,7 +1,7 @@
 import { HeroDemo } from "@/components/hero-demo";
 import { Reveal } from "@/components/motion";
 import { SiteHeader } from "@/components/site-header";
-import { ArrowDot, ButtonLink, Logo, ScoreRing } from "@/components/ui";
+import { ArrowDot, ButtonLink, Logo, ScoreRing, Spinner } from "@/components/ui";
 import { getUser } from "@/lib/server/auth";
 
 const roles = [
@@ -42,7 +42,18 @@ const proofPoints = [
 
 const eyebrow = "text-xs font-semibold uppercase tracking-[0.18em] text-slate-500";
 
-export default async function Home() {
+export default async function Home({ searchParams }: PageProps<"/">) {
+  // A link from a sign-in email (verify your email) lands here first and is sent on
+  // by the sign-in client. Show a short waiting note for that moment, not the home page.
+  if (Object.keys(await searchParams).some((k) => k.startsWith("amplifygen3_")))
+    return (
+      <main className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-16" aria-busy="true">
+        <Logo />
+        <p className="flex items-center gap-3 text-sm font-medium text-slate-600">
+          <Spinner /> Checking your link…
+        </p>
+      </main>
+    );
   const user = await getUser();
   const start = user ? "/new" : "/signup";
   return (

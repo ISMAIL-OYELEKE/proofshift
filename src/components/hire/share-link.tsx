@@ -35,7 +35,7 @@ export function ShareLink({ jobId, url, open }: { jobId: string; url: string; op
       <p className="mt-3 text-sm text-slate-600">
         {open ? "Open: anyone with this link can start." : "Closed: no new candidates can start. Those already in can finish."}{" "}
         <button type="button" onClick={toggle} disabled={busy} className="font-semibold text-brand-700 underline underline-offset-4 disabled:opacity-50">
-          {open ? "Close to new candidates" : "Open again"}
+          {busy ? (open ? "Closing…" : "Opening…") : open ? "Close to new candidates" : "Open again"}
         </button>
       </p>
     </div>

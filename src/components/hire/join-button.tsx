@@ -26,7 +26,7 @@ export function JoinButton({ slug, label }: { slug: string; label: string }) {
     <div>
       <Button onClick={join} disabled={busy} className="!px-5 !py-3 text-base">
         {busy ? <Spinner /> : null}
-        {label}
+        {busy ? "Opening your tasks…" : label}
         {!busy && <ArrowDot />}
       </Button>
       {error && <p className="pop mt-3 rounded-lg bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}

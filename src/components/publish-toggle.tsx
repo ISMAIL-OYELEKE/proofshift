@@ -33,7 +33,15 @@ export function PublishToggle({ slug, published }: { slug: string; published: bo
         {error && <span className="ml-2 text-rose-700">{error}</span>}
       </p>
       <Button variant="secondary" onClick={() => set(!published)} disabled={busy} className="!py-1.5">
-        {busy ? <Spinner /> : published ? "Unpublish" : "Publish again"}
+        {busy ? (
+          <>
+            <Spinner /> {published ? "Unpublishing…" : "Publishing…"}
+          </>
+        ) : published ? (
+          "Unpublish"
+        ) : (
+          "Publish again"
+        )}
       </Button>
     </div>
   );

@@ -54,8 +54,8 @@ export function AuthForm({ mode, next, startAs = "candidate", verified = false }
           })
         : await auth.signIn.email({ email, password });
 
-    setBusy(false);
     if (result.error) {
+      setBusy(false);
       const code =
         (result.error as { code?: string; status?: number }).code ?? "";
       if ((result.error as { status?: number }).status === 0)
@@ -67,12 +67,14 @@ export function AuthForm({ mode, next, startAs = "candidate", verified = false }
       return;
     }
     if (mode === "signup" && !result.data?.session) {
+      setBusy(false);
       setInfo(`We sent a link to ${email}. Open it to verify your email, then sign in. Check your spam folder if you do not see it within a minute.`);
       return;
     }
     if (mode === "signup") {
       await fetch("/api/profile", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind }) }).catch(() => null);
     }
+    // The button keeps saying "Signing in…" until the next page shows.
     // Signing in lands on "My weeks", which sends an employer on to their jobs.
     router.push(next ?? (mode === "signup" && kind === "employer" ? "/hire" : "/dashboard"));
     router.refresh();
@@ -130,7 +132,7 @@ export function AuthForm({ mode, next, startAs = "candidate", verified = false }
         {info && <p className="pop rounded-lg bg-brand-50 px-4 py-2.5 text-sm text-brand-700">{info}</p>}
         <Button type="submit" disabled={busy} className="w-full !py-3 text-base">
           {busy ? <Spinner /> : null}
-          {mode === "signup" ? "Create account" : "Sign in"}
+          {busy ? (mode === "signup" ? "Creating your account…" : "Signing in…") : mode === "signup" ? "Create account" : "Sign in"}
           {!busy && <ArrowDot />}
         </Button>
       </form>

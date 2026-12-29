@@ -90,7 +90,7 @@ export function ManagerChat({ taskId, managerName, initial, disabled }: { taskId
             className="field min-w-0 flex-1 !px-4 text-sm"
           />
           <Button type="submit" disabled={busy || !input.trim()} variant="secondary">
-            Send
+            {busy ? "Sending…" : "Send"}
           </Button>
         </form>
       )}

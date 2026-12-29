@@ -53,7 +53,7 @@ export function ForgotPasswordForm() {
         {error && <p className="pop rounded-lg bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
         <Button type="submit" disabled={busy} className="w-full !py-3 text-base">
           {busy ? <Spinner /> : null}
-          Send reset link
+          {busy ? "Sending the link…" : "Send reset link"}
           {!busy && <ArrowDot />}
         </Button>
       </form>
@@ -145,7 +145,7 @@ export function ResetPasswordForm() {
         )}
         <Button type="submit" disabled={busy} className="w-full !py-3 text-base">
           {busy ? <Spinner /> : null}
-          Save new password
+          {busy ? "Saving…" : "Save new password"}
           {!busy && <ArrowDot />}
         </Button>
       </form>

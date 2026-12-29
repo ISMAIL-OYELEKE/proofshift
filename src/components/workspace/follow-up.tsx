@@ -120,7 +120,13 @@ export function FollowUp({
         </p>
         {error && <p className="mt-2 text-sm text-rose-300">{error}</p>}
         <Button onClick={open} disabled={busy} className="mt-3">
-          {busy ? <Spinner /> : "Show the question"}
+          {busy ? (
+            <>
+              <Spinner /> Getting your question…
+            </>
+          ) : (
+            "Show the question"
+          )}
         </Button>
       </div>
     );
@@ -153,7 +159,13 @@ export function FollowUp({
       {error && <p className="mt-2 text-sm text-rose-300">{error}</p>}
       <div className="mt-3 flex justify-end">
         <Button onClick={send} disabled={busy || !text.trim()}>
-          {busy ? <Spinner /> : "Send answer"}
+          {busy ? (
+            <>
+              <Spinner /> Sending…
+            </>
+          ) : (
+            "Send answer"
+          )}
         </Button>
       </div>
     </div>
