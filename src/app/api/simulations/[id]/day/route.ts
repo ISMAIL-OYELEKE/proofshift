@@ -19,7 +19,8 @@ const MATERIAL_CHECK = `Before you answer, check every task against this list:
 1. Its data holds the real, complete material: the code, table, message, log or notes the task talks about, written out in full. Never "No data required", never a placeholder in brackets, never a web link in place of the thing itself, never "review the pull request" or "review the codebase" without the actual code or text to review.
 2. If the task says something is wrong or slow, the fault is really there in the material and can be found.
 3. It can be done alone from the material: no installing software, no repository to clone, no company system, no teammate to talk to or "collaborate with".
-4. Tables use real line breaks, one row per line.
+4. Tables and code use real line breaks, one row or statement per line.
+6. Its data does not contain the answer: no finished deliverable, proposed solution or model answer.
 5. Its data adds facts that are not in the scenario: real names, order or ticket numbers, dates, times, amounts, the full message or record. Never copy the scenario's sentences into the data, and never call people "Customer A" or "Customer B": give them names and details. For work on customer, order or ticket cases, the data is a table or log of those cases with 5 or more rows.`;
 const indent = (text: string) => text.split("\n").map((l) => `      ${l}`).join("\n");
 
