@@ -1,4 +1,5 @@
 "use client";
+import { countedAttempt } from "@/lib/growth";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { MessageRow, SubmissionRow, TaskRow } from "@/lib/server/data";
@@ -129,7 +130,7 @@ export function TaskPanel({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h2 className="font-display text-2xl font-bold leading-tight">{task.title}</h2>
           <div className="flex gap-2">
-            {latest ? <ScoreBadge score={latest.score} /> : <Badge>~{task.estimated_minutes} min</Badge>}
+            {latest ? <ScoreBadge score={countedAttempt(submissions).counted?.score ?? latest.score} /> : <Badge>~{task.estimated_minutes} min</Badge>}
           </div>
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">

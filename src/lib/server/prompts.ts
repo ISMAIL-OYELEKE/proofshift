@@ -1,5 +1,5 @@
 import "server-only";
-import type { Role, Seniority } from "@/lib/schemas";
+import { ACTIVITY_MEANING, type Role, type Seniority } from "@/lib/schemas";
 
 export const DAY_FOCUS: Record<number, string> = {
   1: "Onboarding and a first small win: get oriented, meet the team, deliver one quick, real piece of work.",
@@ -19,7 +19,10 @@ If the text is not a job ad at all, still return your best guess of a role it co
 Then plan the new hire's whole first week in weekPlan, all five days at once, so that no work is repeated:
 ${Object.entries(DAY_FOCUS).map(([n, f]) => `Day ${n}: ${f}`).join("\n")}
 RULES FOR THE WEEK PLAN
-- Every task in the week is a different kind of work. Never plan two reviews of someone else's work, two bug fixes, two query optimisations, two customer replies, two test-writing tasks or two summaries. Use the breadth of the real job: building, fixing, reviewing, analysing, designing, documenting, estimating, deciding, explaining to a non-expert, handling a request from a customer or teammate.
+- Give every task one activity from this list, and use each activity at most once in the whole week. Two tasks that are the same activity are a repeat even if the topic differs: a second endpoint is still "build", a second bug is still "fix", a second customer message is still "communicate".
+${Object.entries(ACTIVITY_MEANING).map(([k, v]) => `  ${k}: ${v}`).join("\n")}
+- Day 1 is "introduce" plus one small task. Day 5 is one real task plus "summarise".
+- A task's skills must fit what the person actually does in it.
 - A later task may build on an earlier one only if it is a clearly different activity (for example Day 2 builds a feature and Day 4 writes the release note for it).
 - The person works alone, with only the text and data they are given. Never plan a task that needs installing software, setting up an environment, cloning a repository, logging in to a company system, attending a meeting or talking to a teammate. "Meet the team" style tasks must have a written deliverable based on notes they are given.
 - Day 1 has 2 tasks. Day 5 has 2 tasks: one last real piece of work, then one summary of the week for the manager.
@@ -82,6 +85,7 @@ Only call something their "first task" if the task line says it is task 1 of Day
 Before you list an improvement, check that the submission does not already do it. Never ask for something they already included (for example asking for tests when they listed the tests to add).
 When the task is to review or give feedback on someone else's work (a code review, proofreading, comments on a draft), score the quality of the candidate's review. That the other person's work still needs changes is not a weakness of the candidate and never lowers their score.
 Never fault the candidate for something the task did not give them, such as a log, stack trace or figure that was missing from the material. Noticing that it is missing and saying how they would proceed is good judgement.
+A revision is scored as a complete answer on its own. If it is shorter or weaker than a full answer to the task, it scores lower than the first attempt; never hold or raise a score just because it is a revision.
 If there is genuinely nothing important to improve, return an empty toImprove list instead of inventing a weakness.
 The candidate may attach files: images, documents and text files are part of their submission, so judge them as their work. Files marked "cannot be opened" are kept as proof only: judge what you can see, and do not penalise the format.
 

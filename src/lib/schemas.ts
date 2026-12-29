@@ -28,6 +28,28 @@ export const RoleSchema = z.object({
   weekGoal: z.string().describe("One sentence: what the new hire should achieve by the end of the first week"),
 });
 
+/**
+ * The kinds of work a first week can contain. A week uses each one at most
+ * once, which is what stops "review a pull request" from coming back on
+ * Day 3 with a different table name.
+ */
+export const ACTIVITIES = ["introduce", "build", "fix", "review", "test", "analyse", "improve", "plan", "design", "document", "communicate", "prioritise", "summarise"] as const;
+export const ACTIVITY_MEANING: Record<(typeof ACTIVITIES)[number], string> = {
+  introduce: "a first-day written piece based on notes about the team, product or tools",
+  build: "produce a new piece of the job's core output from a brief",
+  fix: "find and correct something that is broken in the material",
+  review: "give written feedback on a colleague's work that is shown in full",
+  test: "check that a piece of work is correct: tests, checks or a QA pass",
+  analyse: "work out a finding from a table of data and explain it",
+  improve: "make an existing, working piece faster, clearer or cheaper",
+  plan: "estimate, schedule or break down a piece of future work",
+  design: "propose an approach or choose between options and justify it",
+  document: "write a guide, note or instructions someone else will follow",
+  communicate: "write to a customer or non-expert about a problem or change",
+  prioritise: "decide what to do first when requests clash, and say why",
+  summarise: "sum up the week's own work for the manager",
+};
+
 export const WeekPlanSchema = z
   .array(
     z.object({
@@ -36,9 +58,7 @@ export const WeekPlanSchema = z
         .array(
           z.object({
             title: z.string().describe("Short task title, 3 to 7 words"),
-            kind: z
-              .string()
-              .describe("Two or three words naming the kind of work, such as 'bug fix', 'code review', 'customer reply', 'data analysis', 'weekly summary'. Every task in the week has a different kind."),
+            kind: z.enum(ACTIVITIES).describe("The activity, from the fixed list. Each activity is used at most once in the whole week."),
             brief: z.string().describe("One sentence: what the person produces and from what material"),
             skills: z.array(z.string()).describe("1 to 3 skill names, taken from the skills list"),
           }),
@@ -185,7 +205,7 @@ export function cleanMaterial(data: string) {
 /** True when a task has no real material to work from. */
 export function thinMaterial(data: string) {
   const d = data.trim();
-  return d.length < 60 || /^(no|none|n\/a|not)\b[^\n]{0,80}$/i.test(d) || /\[(included|attached|see|refer)[^\]]*\]/i.test(d);
+  return d.length < 60 || (/https?:\/\//i.test(d) && d.length < 500) || /^(no|none|n\/a|not)\b[^\n]{0,80}$/i.test(d) || /\[(included|attached|see|refer)[^\]]*\]/i.test(d);
 }
 
 export function tidyDayPlan(p: DayPlan): DayPlan {
@@ -221,7 +241,7 @@ export function tidyFinalReview(f: FinalReview): FinalReview {
     ...f,
     strengths: upTo(f.strengths, 4),
     growthAreas: upTo(f.growthAreas, 3),
-    skillLevels: upTo(f.skillLevels, 6).map((s) => ({ ...s, level: clamp(s.level, 1, 5) })),
+    skillLevels: upTo(f.skillLevels, 8).map((s) => ({ ...s, level: clamp(s.level, 1, 5) })),
     nextSteps: upTo(f.nextSteps, 4),
   };
 }

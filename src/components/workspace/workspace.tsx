@@ -20,7 +20,7 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
   const { sim, days, tasks, submissions, messages, proof } = bundle;
   const role = sim.role;
 
-  const latestScore = (taskId: string) => submissions.filter((s) => s.task_id === taskId).at(-1)?.score ?? null;
+  const latestScore = (taskId: string) => countedAttempt(submissions.filter((s) => s.task_id === taskId)).counted?.score ?? null;
   const dayStats = days.map((d) => {
     const dayTasks = tasks.filter((t) => t.day_id === d.id);
     const scores = dayTasks.map((t) => latestScore(t.id)).filter((n): n is number => n != null);

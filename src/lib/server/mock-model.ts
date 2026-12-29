@@ -1,4 +1,5 @@
 import "server-only";
+import { ACTIVITIES } from "@/lib/schemas";
 import type {
   LanguageModelV4,
   LanguageModelV4CallOptions,
@@ -102,7 +103,7 @@ function mockRole(text: string) {
     weekGoal: `Deliver small, real pieces of ${jobTitle} work and show you can take feedback and improve by Friday.`,
     weekPlan: [1, 2, 3, 4, 5].map((day) => ({
       day,
-      tasks: (DAY_TASKS[day] ?? []).map((t, i) => ({ title: t.title, kind: `day ${day} task ${i + 1}`, brief: t.deliverable, skills: [DEFAULT_SKILLS[(day + i) % DEFAULT_SKILLS.length].name] })),
+      tasks: (DAY_TASKS[day] ?? []).map((t, i) => ({ title: t.title, kind: ACTIVITIES[((day - 1) * 3 + i) % ACTIVITIES.length], brief: t.deliverable, skills: [DEFAULT_SKILLS[(day + i) % DEFAULT_SKILLS.length].name] })),
     })),
   };
 }

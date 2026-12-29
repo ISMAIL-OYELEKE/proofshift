@@ -3,7 +3,7 @@ import { aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
 import { getBundle, insertDay, pendingFollowUps } from "@/lib/server/data";
 import { DAY_FOCUS, dayPlanInstructions } from "@/lib/server/prompts";
-import { DayPlanSchema, thinMaterial, tidyDayPlan, type DayPlan } from "@/lib/schemas";
+import { ACTIVITY_MEANING, DayPlanSchema, thinMaterial, tidyDayPlan, type DayPlan } from "@/lib/schemas";
 import { dropRepeats, splitScenario } from "@/lib/task-data";
 
 export const maxDuration = 60;
@@ -14,7 +14,7 @@ const MAX_HISTORY_DATA_CHARS = 1200;
 // The request may run for 60 seconds; a second attempt only starts if the first was quick.
 const RETRY_WINDOW_MS = 22_000;
 const MATERIAL_CHECK = `Before you answer, check every task against this list:
-1. Its data holds the real, complete material: the code, table, message, log or notes the task talks about, written out in full. Never "No data required", never a placeholder in brackets, never "review the codebase" without the code.
+1. Its data holds the real, complete material: the code, table, message, log or notes the task talks about, written out in full. Never "No data required", never a placeholder in brackets, never a web link in place of the thing itself, never "review the pull request" or "review the codebase" without the actual code or text to review.
 2. If the task says something is wrong or slow, the fault is really there in the material and can be found.
 3. It can be done alone from the material: no installing software, no repository to clone, no company system, no teammate to talk to or "collaborate with".
 4. Tables use real line breaks, one row per line.`;
@@ -60,7 +60,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/simulation
   // day by day.
   const planned = sim.role.weekPlan?.find((d) => d.day === next)?.tasks ?? null;
   const ask = planned
-    ? `Write Day ${next} of 5.\nToday's purpose: ${DAY_FOCUS[next]}\n\nToday's tasks are already decided. Write exactly these ${planned.length} tasks, in this order, with these titles and skills, and no others:\n${planned.map((t, i) => `${i + 1}. ${t.title} (${t.kind}) [${t.skills.join(", ")}]: ${t.brief}`).join("\n")}`
+    ? `Write Day ${next} of 5.\nToday's purpose: ${DAY_FOCUS[next]}\n\nToday's tasks are already decided. Write exactly these ${planned.length} tasks, in this order, with these titles and skills, and no others:\n${planned.map((t, i) => `${i + 1}. ${t.title} [${t.skills.join(", ")}]: ${t.brief} Activity: ${t.kind}${t.kind in ACTIVITY_MEANING ? ` (${ACTIVITY_MEANING[t.kind as keyof typeof ACTIVITY_MEANING]})` : ""}.`).join("\n")}`
     : `Plan Day ${next} of 5.\nToday's purpose: ${DAY_FOCUS[next]}\n${next === 1 ? "Give 2 tasks." : "Give 2 or 3 tasks."}\n\nKinds of work already done this week, which today's tasks must not repeat: ${tasks.map((t) => t.title).join("; ") || "none yet"}.\n\nFavour skills that have had less practice so far.`;
   const prompt = `${ask}\n\nEarlier this week:\n${history || "Nothing yet: this is the first morning."}\n\n${MATERIAL_CHECK}`;
   const generate = async (extra = "") => {
