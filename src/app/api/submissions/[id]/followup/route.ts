@@ -53,6 +53,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/submissions
       fileNames: (sub.files ?? []).map((f) => f.name),
       question: sub.review.followUpQuestion,
       answer,
+      seconds,
     });
     if (result) await saveFollowUpGrade(user.id, id, result.grade, result.reason);
   }

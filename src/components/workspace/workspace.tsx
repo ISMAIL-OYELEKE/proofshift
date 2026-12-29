@@ -254,8 +254,10 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
             {sim.status === "active" && lastDay?.done && !lastDayPending && lastDay.day.day_number === 5 && <FinishWeek simulationId={sim.id} defaultName={defaultName} />}
             {proof && (
               <Card className="bg-brand-50 ring-brand-500">
-                <p className="font-semibold">Week complete. Your proof page is live.</p>
-                <p className="mt-1 text-sm text-slate-600">Share it with employers or add it to your CV and LinkedIn.</p>
+                <p className="font-semibold">{proof.published ? "Week complete. Your proof page is live." : "Week complete. Your proof page is unpublished."}</p>
+                <p className="mt-1 text-sm text-slate-600">
+                  {proof.published ? "Share it with employers or add it to your CV and LinkedIn." : "Only you can see it. Open it to publish it again."}
+                </p>
                 <ButtonLink href={`/proof/${proof.slug}`} className="mt-3">
                   View proof page
                 </ButtonLink>

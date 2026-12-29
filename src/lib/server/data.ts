@@ -71,9 +71,13 @@ export async function listSimulations(userId: string) {
 
 /** Proof link and headline numbers for each finished week, for the dashboard. */
 export async function listProofSummaries(userId: string) {
-  const res = await db().from("proofs").select("simulation_id, slug, snapshot").eq("owner_id", userId);
-  const rows = check(res, "list proofs") as { simulation_id: string; slug: string; snapshot: { averageScore?: number; finalReview?: { rating?: string } } | null }[];
-  return new Map(rows.map((r) => [r.simulation_id, { slug: r.slug, averageScore: r.snapshot?.averageScore ?? null, rating: r.snapshot?.finalReview?.rating ?? null }]));
+  // Only the two numbers the cards show, not the whole proof record.
+  const res = await db()
+    .from("proofs")
+    .select("simulation_id, slug, published, averageScore:snapshot->averageScore, rating:snapshot->finalReview->>rating")
+    .eq("owner_id", userId);
+  const rows = check(res, "list proofs") as unknown as { simulation_id: string; slug: string; published: boolean; averageScore: number | null; rating: string | null }[];
+  return new Map(rows.map((r) => [r.simulation_id, r]));
 }
 
 export async function getBundle(userId: string, simulationId: string) {
@@ -84,7 +88,7 @@ export async function getBundle(userId: string, simulationId: string) {
     db().from("tasks").select("*").eq("simulation_id", sim.id).eq("owner_id", userId).order("position"),
     db().from("submissions").select("*").eq("simulation_id", sim.id).eq("owner_id", userId).order("attempt"),
     db().from("messages").select("*").eq("simulation_id", sim.id).eq("owner_id", userId).order("created_at"),
-    db().from("proofs").select("slug, verification_code, created_at").eq("simulation_id", sim.id).eq("owner_id", userId).maybeSingle(),
+    db().from("proofs").select("slug, verification_code, published, created_at").eq("simulation_id", sim.id).eq("owner_id", userId).maybeSingle(),
   ]);
   return {
     sim,
@@ -92,7 +96,7 @@ export async function getBundle(userId: string, simulationId: string) {
     tasks: check(tasks, "load tasks") as TaskRow[],
     submissions: check(submissions, "load submissions") as SubmissionRow[],
     messages: check(messages, "load messages") as MessageRow[],
-    proof: check(proof, "load proof") as Pick<ProofRow, "slug" | "verification_code" | "created_at"> | null,
+    proof: check(proof, "load proof") as Pick<ProofRow, "slug" | "verification_code" | "published" | "created_at"> | null,
   };
 }
 export type Bundle = NonNullable<Awaited<ReturnType<typeof getBundle>>>;
@@ -222,6 +226,28 @@ export async function insertProof(userId: string, simulationId: string, slug: st
     await db().from("proofs").insert({ owner_id: userId, simulation_id: simulationId, slug, verification_code: verificationCode, snapshot }).select("id"),
     "save proof",
   );
+}
+
+/** Marks the week closed without touching its review: used to repair a week whose proof already exists. */
+export async function closeSimulation(userId: string, simulationId: string) {
+  check(await db().from("simulations").update({ status: "completed" }).eq("id", simulationId).eq("owner_id", userId).select("id"), "close simulation");
+}
+
+export async function countAllSimulationsSince(since: Date) {
+  const res = await db().from("simulations").select("id", { count: "exact", head: true }).gte("created_at", since.toISOString());
+  if (res.error) throw new Error(`count all simulations: ${res.error.message}`);
+  return res.count ?? 0;
+}
+
+/** Any proof by its link, published or not. Callers must check who is asking before showing an unpublished one. */
+export async function getProofBySlug(slug: string) {
+  const res = await db().from("proofs").select("*").eq("slug", slug).maybeSingle();
+  return check(res, "load proof") as ProofRow | null;
+}
+
+export async function setProofPublished(userId: string, slug: string, published: boolean) {
+  const res = await db().from("proofs").update({ published }).eq("slug", slug).eq("owner_id", userId).select("slug");
+  return (check(res, "update proof") as { slug: string }[]).length > 0;
 }
 
 export async function getPublishedProof(slug: string) {

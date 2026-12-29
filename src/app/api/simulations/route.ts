@@ -2,7 +2,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
-import { countSimulationsSince, insertSimulation } from "@/lib/server/data";
+import { countAllSimulationsSince, countSimulationsSince, insertSimulation } from "@/lib/server/data";
 import { LIMITS } from "@/lib/server/limits";
 import { parseAdInstructions } from "@/lib/server/prompts";
 import { RoleSchema, SENIORITY, tidyRole } from "@/lib/schemas";
@@ -29,6 +29,10 @@ export async function POST(request: Request) {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
   if ((await countSimulationsSince(user.id, since)) >= LIMITS.simulationsPerDay) {
     return Response.json({ error: `You can start ${LIMITS.simulationsPerDay} simulations a day. Come back tomorrow.` }, { status: 429 });
+  }
+
+  if ((await countAllSimulationsSince(since)) >= LIMITS.simulationsPerDayEveryone) {
+    return Response.json({ error: "ProofShift is full for today: lots of people are starting weeks. Please come back tomorrow." }, { status: 429 });
   }
 
   try {

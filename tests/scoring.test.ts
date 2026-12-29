@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { FOLLOWUP_FAIL_CAP, capRating, cappedScore, obviouslyEmpty, ratingCeiling } from "../src/lib/followup.ts";
+import { describeSignals, revisionGrowth } from "../src/lib/growth.ts";
+import { tidyDayPlan, tidyFinalReview, tidyReview } from "../src/lib/schemas.ts";
+import { classifyFile, isGradable } from "../src/lib/files.ts";
+import { looksLikeCsv, joinScenario, splitScenario } from "../src/lib/task-data.ts";
+
+test("a failed follow-up caps the task score, other grades leave it alone", () => {
+  assert.equal(cappedScore(88, "fail"), FOLLOWUP_FAIL_CAP);
+  assert.equal(cappedScore(40, "fail"), 40);
+  assert.equal(cappedScore(88, "weak"), 88);
+  assert.equal(cappedScore(88, "pass"), 88);
+  assert.equal(cappedScore(88, null), 88);
+  assert.equal(cappedScore(null, "fail"), null);
+});
+
+test("throwaway follow-up answers are caught without asking the AI", () => {
+  for (const a of ["", "  ", "ok", "??", "(no answer)", "..."]) assert.equal(obviouslyEmpty(a), true, a);
+  for (const a of ["I don't know", "Vitamin B12", "The sun stands for morning"]) assert.equal(obviouslyEmpty(a), false, a);
+});
+
+test("the overall rating cannot hide failed follow-ups", () => {
+  assert.equal(ratingCeiling(0, 11), "Outstanding");
+  assert.equal(ratingCeiling(1, 11), "Strong");
+  assert.equal(ratingCeiling(2, 11), "Solid");
+  assert.equal(ratingCeiling(4, 11), "Developing");
+  assert.equal(capRating("Outstanding", "Strong"), "Strong");
+  assert.equal(capRating("Solid", "Developing"), "Developing");
+  assert.equal(capRating("Developing", "Outstanding"), "Developing");
+});
+
+test("growth is the average gain on revised tasks only", () => {
+  assert.equal(revisionGrowth([{ revisedFrom: null, score: 80 }]), null);
+  assert.deepEqual(
+    revisionGrowth([
+      { revisedFrom: 10, score: 85 },
+      { revisedFrom: 15, score: 80 },
+      { revisedFrom: null, score: 88 },
+    ]),
+    { gain: 70, count: 2 },
+  );
+});
+
+test("work signals always say something, in plain words", () => {
+  assert.equal(describeSignals({ activeSeconds: 0, typedChars: 0, pastedChars: 0 }, true), "under a minute on task · handed in as files, nothing typed");
+  assert.equal(describeSignals({ activeSeconds: 130, typedChars: 0, pastedChars: 300 }), "about 2 min on task · all pasted");
+  assert.equal(describeSignals({ activeSeconds: 30, typedChars: 50, pastedChars: 0 }), "under a minute on task · all typed");
+  assert.match(describeSignals({ activeSeconds: 600, typedChars: 50, pastedChars: 50 }), /partly pasted \(50% typed\)/);
+});
+
+test("AI output that is slightly off is tidied, not rejected", () => {
+  const plan = tidyDayPlan({
+    focus: "Wrap-up",
+    managerBrief: "Morning",
+    tasks: [{ title: "T", scenario: "S", data: "D", deliverable: "X", skills: ["a", "b", "c", "d"], rubric: ["1", "2", "3", "4", "5"], estimatedMinutes: 120.4 }],
+  });
+  assert.equal(plan.tasks[0].skills.length, 3);
+  assert.equal(plan.tasks[0].rubric.length, 4);
+  assert.equal(plan.tasks[0].estimatedMinutes, 90);
+
+  const review = tidyReview({
+    addressesTask: true,
+    score: 104,
+    verdict: "exceeds",
+    skillScores: [{ skill: "a", score: 7, comment: "" }],
+    whatWorked: [],
+    toImprove: [],
+    managerNote: "",
+    followUpQuestion: "Why?",
+  });
+  assert.equal(review.score, 100);
+  assert.equal(review.skillScores[0].score, 5);
+
+  const final = tidyFinalReview({
+    rating: "Solid",
+    summary: "",
+    strengths: ["1", "2", "3", "4", "5"],
+    growthAreas: [],
+    skillLevels: [{ skill: "a", level: 0, evidence: "" }],
+    reference: "",
+    nextSteps: [],
+  });
+  assert.equal(final.strengths.length, 4);
+  assert.equal(final.skillLevels[0].level, 1);
+});
+
+test("files are sorted into what the manager can and cannot open", () => {
+  assert.equal(classifyFile("post.PNG", "").kind, "image");
+  assert.equal(classifyFile("brief.pdf", "").kind, "document");
+  assert.equal(classifyFile("data.csv", "").kind, "text");
+  assert.equal(classifyFile("main.tf", "").kind, "text");
+  assert.equal(classifyFile("deck.pptx", "").kind, "other");
+  assert.equal(isGradable(classifyFile("deck.pptx", "").kind), false);
+  // A web page or vector image is never opened in the browser as itself.
+  assert.equal(classifyFile("page.html", "text/html").mediaType, "text/plain");
+  assert.equal(classifyFile("logo.svg", "image/svg+xml").kind, "other");
+});
+
+test("task material is stored with the scenario and read back intact", () => {
+  const joined = joinScenario("Do the thing.", "a,b\n1,2");
+  assert.deepEqual(splitScenario(joined), { text: "Do the thing.", data: "a,b\n1,2" });
+  assert.deepEqual(splitScenario("No data here."), { text: "No data here.", data: "" });
+  assert.equal(looksLikeCsv("a,b\n1,2\n3,4"), true);
+  assert.equal(looksLikeCsv("Price: N500, sold in Lagos\nAudience: families"), false);
+});

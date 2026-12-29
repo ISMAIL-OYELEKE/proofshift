@@ -4,6 +4,9 @@ import type { FinalReview, FollowUpGrade } from "./schemas";
 export const FOLLOWUP_SECONDS = 90;
 export const FOLLOWUP_MAX_CHARS = 1200;
 
+/** Answers sent after this many seconds are late (the 90 seconds plus slack for a slow connection). */
+export const FOLLOWUP_LATE_SECONDS = 100;
+
 /** A task whose follow-up answer failed can score at most this on the proof page. */
 export const FOLLOWUP_FAIL_CAP = 50;
 

@@ -25,7 +25,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/tasks/[id]/
   if (sim.status === "completed") return Response.json({ error: "This week is closed." }, { status: 409 });
 
   const history = await listMessages(user.id, task.id);
-  if (history.filter((m) => m.sender === "user").length >= LIMITS.chatMessagesPerTask) {
+  // Count the manager's replies, so a message whose reply failed doesn't use up the allowance.
+  // The second check stops someone hammering the route while replies fail.
+  const sent = history.filter((m) => m.sender === "user").length;
+  const answered = history.filter((m) => m.sender === "manager").length;
+  if (answered >= LIMITS.chatMessagesPerTask || sent >= LIMITS.chatMessagesPerTask * 2) {
     return Response.json({ error: "That's a lot of questions for one task. Give it your best shot and submit." }, { status: 429 });
   }
 

@@ -2,7 +2,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
-import { completeSimulation, getBundle, insertProof, pendingFollowUps, saveFollowUpGrade, type SubmissionRow } from "@/lib/server/data";
+import { closeSimulation, completeSimulation, getBundle, insertProof, pendingFollowUps, saveFollowUpGrade, type SubmissionRow } from "@/lib/server/data";
 import { gradeFollowUp } from "@/lib/server/followup-grade";
 import { capRating, cappedScore, ratingCeiling } from "@/lib/followup";
 import { finalReviewInstructions } from "@/lib/server/prompts";
@@ -24,7 +24,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/simulations
   const bundle = await getBundle(user.id, id);
   if (!bundle) return Response.json({ error: "Simulation not found." }, { status: 404 });
   const { sim, days, tasks, submissions, proof } = bundle;
-  if (proof) return Response.json({ slug: proof.slug });
+  if (proof) {
+    // A proof means the week is over. Repair the rare case where it was left open.
+    if (sim.status !== "completed") await closeSimulation(user.id, sim.id);
+    return Response.json({ slug: proof.slug });
+  }
   if (days.length < 5 || tasks.some((t) => t.status !== "reviewed")) {
     return Response.json({ error: "Finish all five days first." }, { status: 409 });
   }
@@ -50,6 +54,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/simulations
         fileNames: (s.files ?? []).map((f) => f.name),
         question: s.review!.followUpQuestion,
         answer: s.followup_answer!,
+        seconds: s.followup_seconds,
       });
       if (result) {
         s.followup_grade = result.grade;
@@ -147,8 +152,10 @@ export async function POST(request: Request, ctx: RouteContext<"/api/simulations
     };
 
     const slug = newSlug(sim.role.jobTitle);
-    await insertProof(user.id, sim.id, slug, verificationCode(snapshot), snapshot);
+    // Close the week first: if saving the proof then fails, nothing more can be
+    // submitted, and pressing Finish again simply makes the proof.
     await completeSimulation(user.id, sim.id, finalReview);
+    await insertProof(user.id, sim.id, slug, verificationCode(snapshot), snapshot);
     return Response.json({ slug });
   } catch (err) {
     console.error("finish failed", err);

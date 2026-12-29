@@ -20,7 +20,7 @@ ProofShift gives anyone with a phone and a job ad a way to practise the real wor
 4. **Get reviewed.** Every submission gets a score out of 100, per-skill scores, what worked, what to improve, and one revision.
 5. **Earn your proof.** After Day 5 you get a performance review, skill levels with evidence, a reference-style paragraph, and a public proof page with your actual work and a verification code.
 
-Score growth from Day 1 to Day 5 is tracked and shown on the proof page, so improvement is measurable.
+Growth is measured on revisions (the same task before and after the manager's feedback) and shown on the proof page, so improvement is measurable.
 
 ## Architecture
 
@@ -32,7 +32,9 @@ Score growth from Day 1 to Day 5 is tracked and shown on the proof page, so impr
 | Database | Amplify managed PostgreSQL + Data API, row level security |
 | AI | Amazon Bedrock (Amazon Nova Pro) through an Amplify integration, Vercel AI SDK |
 
-**Trust model.** Users can only *read* their own rows (row level security). Every write, including every AI score and the proof page itself, happens in server routes with the service role after the server has checked the signed-in user. Nobody can edit their own review through the API. Each proof stores a SHA-256 verification code of its contents, and the public page recomputes it to show whether the record is unchanged.
+**Trust model.** The browser never reads or writes the database directly: every read and write, including every AI score and the proof page itself, goes through server routes that first check who is signed in. Row level security stays on as a second lock. Nobody can edit their own review, or read the surprise follow-up question before opening it. Each proof carries a verification code of its contents (signed with a server-only key when `PROOF_SIGNING_SECRET` is set), and the public page recomputes it to show whether the record is unchanged. Owners can unpublish their proof page at any time.
+
+**Honest work signals, no proctoring.** After each review the manager asks one surprise question about the candidate's own answer, timed on the server with pasting turned off. The answer is graded on whether it explains their work: a failed answer caps that task at 50, and the proof page shows how many they could explain. Time on task and typed versus pasted text are shown as plain facts.
 
 **Platform limits handled.** Amplify server functions have a 60-second limit, so the week is generated one day at a time and manager chat replies are streamed.
 
@@ -64,6 +66,8 @@ export BEDROCK_REGION=eu-west-1
 export AI_MODEL_ID=eu.amazon.nova-pro-v1:0
 ```
 
+Run the tests for the scoring rules with `npm test`.
+
 ## Deploy
 
 ```bash
@@ -74,7 +78,7 @@ aws amplifygen3 deploy --env production                  # production
 
 ## Running cost
 
-Amplify's Basic plan is $0 and pauses instead of billing. The only cost is Amazon Bedrock: roughly $0.10 per full simulated week on Amazon Nova Pro. Each user can start 3 simulations a day, which caps spend.
+Amplify's Basic plan is $0 and pauses instead of billing. The only cost is Amazon Bedrock: roughly $0.10 per full simulated week on Amazon Nova Pro. Each user can start 3 simulations a day, and the whole app is capped at 60 new weeks a day (`SIMULATIONS_PER_DAY_EVERYONE`), which caps spend.
 
 ## License
 

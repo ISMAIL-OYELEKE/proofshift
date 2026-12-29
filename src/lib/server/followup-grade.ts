@@ -3,7 +3,7 @@ import { generateText, Output } from "ai";
 import { model } from "./ai";
 import { followUpGradeInstructions } from "./prompts";
 import { FollowUpGradeSchema, type FollowUpGradeResult, type Role, type Seniority } from "@/lib/schemas";
-import { obviouslyEmpty } from "@/lib/followup";
+import { FOLLOWUP_LATE_SECONDS, obviouslyEmpty } from "@/lib/followup";
 
 /**
  * Grades a follow-up answer: does it show the candidate understands their own
@@ -19,6 +19,7 @@ export async function gradeFollowUp(input: {
   fileNames: string[];
   question: string;
   answer: string;
+  seconds: number | null;
 }): Promise<FollowUpGradeResult | null> {
   if (obviouslyEmpty(input.answer)) return { grade: "fail", reason: "The candidate did not give a real answer to the question." };
   try {
@@ -42,6 +43,11 @@ ${input.answer}
       output: Output.object({ schema: FollowUpGradeSchema }),
       maxOutputTokens: 300,
     });
+    // The timer runs in the browser and can be stopped there, but the server
+    // measures the time. A late answer had time to be looked up: weak at most.
+    if (output.grade === "pass" && input.seconds != null && input.seconds > FOLLOWUP_LATE_SECONDS) {
+      return { grade: "weak", reason: `Answered well, but after ${input.seconds} seconds, past the 90-second limit.` };
+    }
     return output;
   } catch (err) {
     console.error("follow-up grading failed", err);

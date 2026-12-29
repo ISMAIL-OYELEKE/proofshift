@@ -4,22 +4,29 @@ import { notFound } from "next/navigation";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { Badge, Card, Logo, ScoreBadge } from "@/components/ui";
 import { getUser } from "@/lib/server/auth";
-import { getPublishedProof } from "@/lib/server/data";
+import { getProofBySlug } from "@/lib/server/data";
 import { FileList } from "@/components/workspace/file-hand-in";
 import { describeSignals, revisionGrowth } from "@/lib/growth";
-import { formatCode, verificationCode } from "@/lib/server/proof";
+import { codeMatches, formatCode } from "@/lib/server/proof";
 import type { ProofSnapshot } from "@/lib/schemas";
+import { FOLLOWUP_LATE_SECONDS } from "@/lib/followup";
+import { PublishToggle } from "@/components/publish-toggle";
 
 async function load(slug: string) {
-  const proof = await getPublishedProof(slug);
+  const proof = await getProofBySlug(slug);
   if (!proof) return null;
+  // An unpublished proof exists only for its owner.
+  const viewer = await getUser().catch(() => null);
+  const isOwner = viewer?.id === proof.owner_id;
+  if (!proof.published && !isOwner) return null;
   const snapshot = proof.snapshot as ProofSnapshot;
-  return { proof, snapshot, intact: verificationCode(snapshot) === proof.verification_code };
+  return { proof, snapshot, isOwner, intact: codeMatches(snapshot, proof.verification_code) };
 }
 
 export async function generateMetadata({ params }: PageProps<"/proof/[slug]">): Promise<Metadata> {
   const data = await load((await params).slug);
   if (!data) return { title: "Proof not found" };
+  if (!data.proof.published) return { title: "Proof (not published)", robots: { index: false } };
   const { snapshot } = data;
   const title = `${snapshot.candidateName}: ${snapshot.role.jobTitle} proof of work`;
   const description = `${snapshot.finalReview.rating} rating across a 5-day simulated first week. Average score ${snapshot.averageScore}/100.`;
@@ -30,11 +37,9 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
   const { slug } = await params;
   const data = await load(slug);
   if (!data) notFound();
-  const { proof, snapshot: s, intact } = data;
-  const fr = s.finalReview;
   // Only the owner gets a way back into the app; employers see the page as it is.
-  const viewer = await getUser().catch(() => null);
-  const isOwner = viewer?.id === proof.owner_id;
+  const { proof, snapshot: s, intact, isOwner } = data;
+  const fr = s.finalReview;
   const ex = s.explained;
 
   const growth = revisionGrowth(s.days.flatMap((d) => d.tasks.map((t) => ({ revisedFrom: t.revisedFrom ?? null, score: t.score }))));
@@ -52,9 +57,11 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
               Back to my week
             </Link>
           )}
-          <CopyLinkButton />
+          {proof.published && <CopyLinkButton />}
         </div>
       </div>
+
+      {isOwner && <PublishToggle slug={proof.slug} published={proof.published} />}
 
       <Card className="mt-6">
         <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">Proof of work · simulated first week</p>
@@ -201,7 +208,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
                         {t.submission && (
                           <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm text-slate-700">{t.submission}</pre>
                         )}
-                        {t.files && t.files.length > 0 && <FileList files={t.files} baseHref={`/proof/${proof.slug}/files`} />}
+                        {t.files && t.files.length > 0 && <FileList files={t.files} baseHref={proof.published ? `/proof/${proof.slug}/files` : "/api/files"} />}
                         {t.followUp && (
                           <div className="mt-3 rounded-lg bg-amber-50 p-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -215,7 +222,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
                             {t.followUp.note && <p className="mt-1 text-xs italic text-slate-600">{t.followUp.note}</p>}
                             {t.followUp.seconds != null && (
                               <p className="mt-1 text-xs text-slate-500">
-                                Typed in {t.followUp.seconds}s{t.followUp.seconds > 100 ? ", after the 90-second limit" : ""}, pasting turned off
+                                Typed in {t.followUp.seconds}s{t.followUp.seconds > FOLLOWUP_LATE_SECONDS ? ", after the 90-second limit" : ""}, pasting turned off
                               </p>
                             )}
                           </div>

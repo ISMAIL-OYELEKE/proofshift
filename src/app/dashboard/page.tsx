@@ -55,7 +55,7 @@ export default async function Dashboard() {
                           {proof.averageScore != null && <span> · {proof.averageScore}/100</span>}
                         </p>
                         <Link href={`/proof/${proof.slug}`} className="text-sm font-semibold text-brand-700 hover:underline">
-                          View proof
+                          {proof.published ? "View proof" : "Proof (unpublished)"}
                         </Link>
                       </div>
                     )}
