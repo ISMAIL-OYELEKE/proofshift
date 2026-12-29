@@ -8,5 +8,6 @@ export const metadata: Metadata = { title: "Sign in", description: "Sign in to c
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  return <AuthForm mode="login" next={safeNext((await searchParams).next)} />;
+  const params = await searchParams;
+  return <AuthForm mode="login" next={safeNext(params.next)} verified={params.verified === "1"} />;
 }

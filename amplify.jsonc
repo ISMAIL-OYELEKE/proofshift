@@ -13,7 +13,8 @@
     "auth": {
       "appName": "proofshift",
       "emailAndPassword": {
-        "enabled": true
+        "enabled": true,
+        "requireEmailVerification": true
       }
     }
   }

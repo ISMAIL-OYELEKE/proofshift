@@ -11,6 +11,7 @@ const messages: Record<string, string> = {
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:
     "An account with this email already exists. Sign in instead.",
   PASSWORD_TOO_SHORT: "Use at least 8 characters for your password.",
+  EMAIL_NOT_VERIFIED: "Your email is not verified yet. We have just sent you a new link: open it, then sign in here. Check your spam folder if you do not see it.",
 };
 
 type Kind = "candidate" | "employer";
@@ -20,13 +21,13 @@ const KINDS: { value: Kind; label: string; hint: string }[] = [
 ];
 
 /** next is where to go after signing in: only a path inside this site, never another address. */
-export function AuthForm({ mode, next, startAs = "candidate" }: { mode: "login" | "signup"; next?: string; startAs?: Kind }) {
+export function AuthForm({ mode, next, startAs = "candidate", verified = false }: { mode: "login" | "signup"; next?: string; startAs?: Kind; verified?: boolean }) {
   const router = useRouter();
   const [kind, setKind] = useState<Kind>(startAs);
   const suffix = next ? `?next=${encodeURIComponent(next)}` : "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(verified ? "Your email is verified. Sign in to continue." : null);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -46,6 +47,8 @@ export function AuthForm({ mode, next, startAs = "candidate" }: { mode: "login" 
             email,
             password,
             name: String(form.get("name")).trim(),
+            // The link in the verification email comes back to the sign-in page, and from there to where they were going.
+            callbackURL: `${window.location.origin}/login?verified=1${next ? `&next=${encodeURIComponent(next)}` : ""}`,
           })
         : await auth.signIn.email({ email, password });
 
@@ -58,11 +61,11 @@ export function AuthForm({ mode, next, startAs = "candidate" }: { mode: "login" 
           "We can't reach the server. Check your connection and try again.",
         );
       else
-        setError(messages[code] ?? "Something went wrong. Please try again.");
+        setError(messages[code] ?? (mode === "login" && (result.error as { status?: number }).status === 403 ? messages.EMAIL_NOT_VERIFIED : "Something went wrong. Please try again."));
       return;
     }
     if (mode === "signup" && !result.data?.session) {
-      setInfo("Check your email to verify your account, then sign in.");
+      setInfo(`We sent a link to ${email}. Open it to verify your email, then sign in. Check your spam folder if you do not see it within a minute.`);
       return;
     }
     if (mode === "signup") {
