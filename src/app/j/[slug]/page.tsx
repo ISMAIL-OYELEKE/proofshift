@@ -74,7 +74,7 @@ export default async function JoinPage({ params }: PageProps<"/j/[slug]">) {
                   </ButtonLink>
                 </div>
               )}
-              <p className="mt-4 max-w-xl text-sm text-slate-500">Free. Your scores, your answers and your final review are shared with this employer. You also keep a proof page of your own.</p>
+              <p className="mt-4 max-w-xl text-sm text-slate-500">Free. Your scores, your answers, your final review and your email address are shared with this employer, so they can contact you. Your email is never shown on your public proof page. You also keep a proof page of your own.</p>
             </div>
           </section>
 

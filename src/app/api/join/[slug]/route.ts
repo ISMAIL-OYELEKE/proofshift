@@ -23,7 +23,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/join/[slug
   }
 
   try {
-    const id = await insertJobRun(user.id, job, (user.name ?? "").trim() || "Candidate");
+    const id = await insertJobRun(user.id, job, (user.name ?? "").trim() || "Candidate", user.email?.trim() || null);
     return Response.json({ id });
   } catch (err) {
     // Two fast clicks: the second finds the run the first one made.

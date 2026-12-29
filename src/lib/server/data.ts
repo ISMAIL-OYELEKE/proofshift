@@ -19,6 +19,7 @@ export type SimulationRow = {
   job_id: string | null;
   total_days: number;
   candidate_name: string | null;
+  candidate_email?: string | null;
 };
 export type AccountKind = "candidate" | "employer";
 export type JobRow = { id: string; owner_id: string; slug: string; job_ad: string; seniority: Seniority; role: Role; total_days: number; status: "open" | "closed"; created_at: string };
@@ -218,10 +219,10 @@ export async function countJobRuns(jobId: string) {
   return res.count ?? 0;
 }
 
-export async function insertJobRun(userId: string, job: JobRow, candidateName: string) {
+export async function insertJobRun(userId: string, job: JobRow, candidateName: string, candidateEmail: string | null) {
   const res = await db()
     .from("simulations")
-    .insert({ owner_id: userId, job_ad: job.job_ad, seniority: job.seniority, role: job.role, job_id: job.id, total_days: job.total_days, candidate_name: candidateName })
+    .insert({ owner_id: userId, job_ad: job.job_ad, seniority: job.seniority, role: job.role, job_id: job.id, total_days: job.total_days, candidate_name: candidateName, candidate_email: candidateEmail })
     .select("id")
     .single();
   return (check(res, "save job run") as { id: string }).id;
@@ -231,6 +232,8 @@ export type CandidateRun = {
   id: string;
   ownerId: string;
   name: string;
+  /** The address the candidate signed up with. Only ever shown to the job's employer. */
+  email: string | null;
   status: SimulationRow["status"];
   currentDay: number;
   startedAt: string;
@@ -242,8 +245,8 @@ export type CandidateRun = {
 
 /** Everyone who started a job, with what the employer's list needs. Callers must check the job belongs to the asker. */
 export async function listJobRuns(jobId: string): Promise<CandidateRun[]> {
-  const simsRes = await db().from("simulations").select("id, owner_id, status, current_day, created_at, candidate_name").eq("job_id", jobId).order("created_at");
-  const sims = check(simsRes, "list job runs") as (Pick<SimulationRow, "id" | "owner_id" | "status" | "current_day" | "created_at" | "candidate_name">)[];
+  const simsRes = await db().from("simulations").select("id, owner_id, status, current_day, created_at, candidate_name, candidate_email").eq("job_id", jobId).order("created_at");
+  const sims = check(simsRes, "list job runs") as (Pick<SimulationRow, "id" | "owner_id" | "status" | "current_day" | "created_at" | "candidate_name" | "candidate_email">)[];
   if (sims.length === 0) return [];
   const ids = sims.map((s) => s.id);
   const [subsRes, proofsRes] = await Promise.all([
@@ -262,6 +265,7 @@ export async function listJobRuns(jobId: string): Promise<CandidateRun[]> {
       id: s.id,
       ownerId: s.owner_id,
       name: p?.snapshot?.candidateName ?? s.candidate_name ?? "Candidate",
+      email: s.candidate_email ?? null,
       status: s.status,
       currentDay: s.current_day,
       startedAt: s.created_at,

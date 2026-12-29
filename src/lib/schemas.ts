@@ -139,7 +139,7 @@ export const ReviewSchema = z.object({
   followUpQuestion: z
     .string()
     .describe(
-      "One short question about a specific choice, number or claim in THEIR submission that only the person who did the work could answer in two or three sentences. Ask why they did something or how a part of their work behaves, starting with words like \"Why did you\" or \"How does your\". Never ask for facts they were not given, never ask them to confirm something a teammate would know, and never ask them to redo or extend the task.",
+      "Exactly one short question, a single sentence with a single question mark, about a specific choice, number or claim in THEIR submission that only the person who did the work could answer in two or three sentences. Ask why they did something or how a part of their work behaves, starting with words like \"Why did you\" or \"How does your\". Never ask for facts they were not given, never ask them to confirm something a teammate would know, and never ask them to redo or extend the task.",
     ),
 });
 export type Review = z.infer<typeof ReviewSchema>;
@@ -433,13 +433,16 @@ export function verdictFor(score: number): Review["verdict"] {
   return score >= 90 ? "exceeds" : score >= 70 ? "meets" : "needs_work";
 }
 
+/** The model sometimes writes "none" as a list item instead of leaving the list empty. */
+const NOTHING = /^(none|n\/?a|nothing|no improvements?|nil|-)?[.!]?$/i;
+
 export function tidyReview(r: Review): Review {
   return {
     ...r,
     score: clamp(r.score, 0, 100),
     skillScores: upTo(r.skillScores, 3).map((s) => ({ ...s, score: clamp(s.score, 1, 5) })),
     whatWorked: upTo(r.whatWorked, 3),
-    toImprove: upTo(r.toImprove, 3),
+    toImprove: upTo(r.toImprove.filter((t) => !NOTHING.test(t.trim())), 3),
   };
 }
 

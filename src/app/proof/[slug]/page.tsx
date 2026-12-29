@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: PageProps<"/proof/[slug]">): 
   if (!data.proof.published) return { title: "Proof (not published)", robots: { index: false } };
   const { snapshot } = data;
   const title = `${snapshot.candidateName}: ${snapshot.role.jobTitle} proof of work`;
-  const description = `${snapshot.finalReview.rating} rating across a ${snapshot.totalDays ?? 5}-day simulated first week. Average score ${snapshot.averageScore}/100.`;
+  const description = `${snapshot.finalReview.rating} rating across a ${(snapshot.totalDays ?? 5) < 5 ? `${snapshot.totalDays}-day simulated work sample` : "5-day simulated first week"}. Average score ${snapshot.averageScore}/100.`;
   return { title, description, openGraph: { title, description } };
 }
 
@@ -45,6 +45,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
   if (!data) notFound();
   // Only the owner gets a way back into the app; employers see the page as it is.
   const { proof, snapshot: s, intact, isOwner } = data;
+  const short = (s.totalDays ?? 5) < 5;
   const fr = s.finalReview;
   const ex = s.explained;
 
@@ -61,8 +62,8 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
         <div className="flex items-center gap-2">
           {isOwner && (
             <Link href={`/sim/${proof.simulation_id}`} className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-900/5 hover:text-ink sm:px-4">
-              <span className="sm:hidden">My week</span>
-              <span className="hidden sm:inline">Back to my week</span>
+              <span className="sm:hidden">{short ? "My tasks" : "My week"}</span>
+              <span className="hidden sm:inline">{short ? "Back to my tasks" : "Back to my week"}</span>
             </Link>
           )}
           {proof.published && <CopyLinkButton />}
@@ -73,7 +74,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
       {isOwner && <PublishToggle slug={proof.slug} published={proof.published} />}
 
       <section className="night rise relative isolate mt-4 overflow-hidden rounded-4xl p-6 text-white sm:p-10">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-lime">Proof of work, simulated first week</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-lime">{short ? `Proof of work, simulated ${s.totalDays}-day work sample` : "Proof of work, simulated first week"}</p>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-6">
           <div className="min-w-0">
             <h1 className="font-display text-4xl font-bold leading-none sm:text-6xl">{s.candidateName}</h1>
@@ -149,7 +150,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
       {isOwner && (fr.cvBullets?.length ?? 0) > 0 && <CvEntry text={cvEntryText(s, "{proof}")} path={`/proof/${proof.slug}`} />}
       {isOwner && fr.cvBullets && fr.cvBullets.length === 0 && s.averageScore < CV_ENTRY_MIN_SCORE && (
         <p className="mt-4 rounded-3xl bg-white px-5 py-3 text-sm text-slate-600 ring-1 ring-slate-200">
-          An average of {CV_ENTRY_MIN_SCORE} or more earns a ready-to-copy CV entry for this job. This one averaged {s.averageScore}. Start another week and use the feedback: only you see this note.
+          An average of {CV_ENTRY_MIN_SCORE} or more earns a ready-to-copy CV entry for this job. This one averaged {s.averageScore}. Start a practice week of your own and use the feedback: only you see this note.
         </p>
       )}
 
@@ -204,7 +205,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
       <Reveal className="mt-4">
       <Card>
         <h2 className="font-display text-2xl font-bold">The work</h2>
-        <p className="mt-1 text-sm text-slate-500">Every task from the week. Click a task to read the candidate&apos;s own submission. Two scores (like 50 → 75) mean the task was revised once after the manager&apos;s feedback. Time on task and typed versus pasted text are recorded by the browser and shown as plain facts. After each review the manager asked a surprise question about the candidate&apos;s own answer, to be answered within 90 seconds with pasting turned off. Each answer is marked on whether it explains their work; a task whose question was not really answered can score at most 50.</p>
+        <p className="mt-1 text-sm text-slate-500">{short ? "Every task from the work sample." : "Every task from the week."} Click a task to read the candidate&apos;s own submission. Two scores (like 50 → 75) mean the task was revised once after the manager&apos;s feedback. Time on task and typed versus pasted text are recorded by the browser and shown as plain facts. After each review the manager asked a surprise question about the candidate&apos;s own answer, to be answered within 90 seconds with pasting turned off. Each answer is marked on whether it explains their work; a task whose question was not really answered can score at most 50.</p>
         <div className="mt-4 space-y-6">
           {s.days.map((d) => (
             <div key={d.day}>

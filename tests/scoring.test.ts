@@ -68,10 +68,11 @@ test("AI output that is slightly off is tidied, not rejected", () => {
     verdict: "exceeds",
     skillScores: [{ skill: "a", score: 7, comment: "" }],
     whatWorked: [],
-    toImprove: [],
+    toImprove: ["none", "N/A.", "Name the order number in the first line."],
     managerNote: "",
     followUpQuestion: "Why?",
   });
+  assert.deepEqual(review.toImprove, ["Name the order number in the first line."]);
   assert.equal(review.score, 100);
   assert.equal(review.skillScores[0].score, 5);
 

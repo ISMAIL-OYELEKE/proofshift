@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CopyEmails } from "@/components/hire/copy-emails";
 import { PrepareTasks } from "@/components/hire/prepare-tasks";
 import { ShareLink } from "@/components/hire/share-link";
 import { SiteHeader } from "@/components/site-header";
@@ -27,6 +28,7 @@ export default async function JobPage({ params }: PageProps<"/hire/[id]">) {
   const [days, runs, base] = await Promise.all([listJobDays(job.id), listJobRuns(job.id), siteUrl()]);
   const ranked = rankCandidates(runs);
   const finished = ranked.filter((r) => r.proof).length;
+  const emails = ranked.filter((r) => r.proof && r.email).map((r) => r.email as string);
   const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
   return (
@@ -96,6 +98,11 @@ export default async function JobPage({ params }: PageProps<"/hire/[id]">) {
                           <td className="px-5 py-3.5 font-mono text-xs text-slate-500 sm:px-6">{r.proof ? i + 1 : ""}</td>
                           <td className="py-3.5 pr-4">
                             <span className="font-semibold">{r.name}</span>
+                            {r.email && (
+                              <a href={`mailto:${r.email}`} className="block text-brand-700 underline underline-offset-4">
+                                {r.email}
+                              </a>
+                            )}
                             <span className="block text-xs text-slate-500">Started {date(r.startedAt)}</span>
                           </td>
                           <td className="py-3.5 pr-4">
@@ -135,6 +142,11 @@ export default async function JobPage({ params }: PageProps<"/hire/[id]">) {
                       ))}
                     </tbody>
                   </table>
+                  {emails.length > 0 && (
+                    <div className="border-t border-slate-200 px-5 py-3.5 sm:px-6">
+                      <CopyEmails emails={emails} />
+                    </div>
+                  )}
                 </div>
               )}
             </Card>
@@ -160,6 +172,12 @@ export default async function JobPage({ params }: PageProps<"/hire/[id]">) {
                               <details>
                                 <summary className="cursor-pointer font-medium">{t.title}</summary>
                                 <p className="mt-1.5 whitespace-pre-line text-slate-600">{t.scenario}</p>
+                                {t.data?.trim() && (
+                                  <div className="mt-2 rounded-lg border border-slate-200 bg-paper p-2.5">
+                                    <p className="text-[0.7rem] font-semibold uppercase tracking-wider text-slate-500">Material they get</p>
+                                    <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-slate-700">{t.data}</pre>
+                                  </div>
+                                )}
                                 <p className="mt-1.5 text-slate-600">
                                   <span className="font-semibold text-ink">They hand in:</span> {t.deliverable}
                                 </p>

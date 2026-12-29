@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Button, Card } from "./ui";
 
 /**
@@ -8,6 +8,12 @@ import { Button, Card } from "./ui";
  */
 export function CvEntry({ text, path }: { text: string; path: string }) {
   const [copied, setCopied] = useState(false);
+  // The address is only known in the browser; the server renders a placeholder.
+  const origin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => "",
+  );
   const withLink = (origin: string) => text.replace("{proof}", `${origin}${path}`);
   const [title, sub, ...rest] = withLink("").split("\n");
   const bullets = rest.slice(0, -1);
@@ -38,7 +44,7 @@ export function CvEntry({ text, path }: { text: string; path: string }) {
             <li key={b}>{b.replace(/^- /, "")}</li>
           ))}
         </ul>
-        <p className="mt-2 text-slate-600">Verified proof of work: this page&apos;s link</p>
+        <p className="mt-2 break-all text-slate-600">Verified proof of work: {origin ? `${origin}${path}` : "the link to this page"}</p>
       </div>
     </Card>
   );
