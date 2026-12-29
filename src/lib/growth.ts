@@ -12,6 +12,19 @@ export function revisionGrowth(tasks: RevisableTask[]) {
   return { gain, count: revised.length };
 }
 
+/**
+ * Which attempt counts for a task. A revision can only help: if the second
+ * attempt scores lower than the first, the first one stands and the task is
+ * not shown as revised.
+ */
+export function countedAttempt<T extends { score: number | null }>(all: T[]): { counted: T | undefined; revisedFrom: number | null } {
+  const first = all[0];
+  const last = all.at(-1);
+  if (!first || !last || all.length < 2) return { counted: last, revisedFrom: null };
+  if ((last.score ?? -1) >= (first.score ?? -1)) return { counted: last, revisedFrom: first.score ?? null };
+  return { counted: first, revisedFrom: null };
+}
+
 /** Plain-language description of how an answer was written, for the proof page. Always says something. */
 export function describeSignals(s: { activeSeconds: number; typedChars: number; pastedChars: number }, hasFiles = false) {
   const parts: string[] = [];

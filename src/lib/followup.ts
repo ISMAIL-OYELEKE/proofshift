@@ -38,3 +38,24 @@ export function ratingCeiling(failed: number, total: number): FinalReview["ratin
 export function capRating(rating: FinalReview["rating"], ceiling: FinalReview["rating"]) {
   return RATINGS[Math.min(RATINGS.indexOf(rating), RATINGS.indexOf(ceiling))];
 }
+
+/**
+ * End-of-week skill levels come from the task reviews, so the proof page can't
+ * show 3 out of 5 for a skill that scored 5 out of 5 on every task. A task
+ * whose follow-up failed counts at most 2 for its skills, a weak one at most 3.
+ * Keys are lower-case skill names.
+ */
+export function skillLevelsFromTasks(tasks: { skillScores: { skill: string; score: number }[]; grade: FollowUpGrade | null | undefined }[]) {
+  const sums = new Map<string, { total: number; n: number }>();
+  for (const t of tasks) {
+    const ceiling = t.grade === "fail" ? 2 : t.grade === "weak" ? 3 : 5;
+    for (const s of t.skillScores) {
+      const key = s.skill.trim().toLowerCase();
+      const entry = sums.get(key) ?? { total: 0, n: 0 };
+      entry.total += Math.min(s.score, ceiling);
+      entry.n += 1;
+      sums.set(key, entry);
+    }
+  }
+  return new Map([...sums].map(([k, v]) => [k, Math.round(v.total / v.n)]));
+}

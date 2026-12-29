@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FOLLOWUP_FAIL_CAP, capRating, cappedScore, obviouslyEmpty, ratingCeiling } from "../src/lib/followup.ts";
-import { describeSignals, revisionGrowth } from "../src/lib/growth.ts";
+import { FOLLOWUP_FAIL_CAP, capRating, cappedScore, obviouslyEmpty, ratingCeiling, skillLevelsFromTasks } from "../src/lib/followup.ts";
+import { countedAttempt, describeSignals, revisionGrowth } from "../src/lib/growth.ts";
 import { tidyDayPlan, tidyFinalReview, tidyReview, verdictFor } from "../src/lib/schemas.ts";
 import { filterHitMessage, findFilterHit } from "../src/lib/host-filter.ts";
 import { classifyFile, isGradable } from "../src/lib/files.ts";
-import { looksLikeCsv, joinScenario, splitScenario } from "../src/lib/task-data.ts";
+import { dropRepeats, looksLikeCsv, joinScenario, repeatsEarlier, splitScenario } from "../src/lib/task-data.ts";
 
 test("a failed follow-up caps the task score, other grades leave it alone", () => {
   assert.equal(cappedScore(88, "fail"), FOLLOWUP_FAIL_CAP);
@@ -120,4 +120,29 @@ test("a parent-folder path is found before the host's filter blocks it", () => {
   const hit = findFilterHit("line one\nimport { db } from '../db';", "a.ts");
   assert.deepEqual(hit, { where: "a.ts", line: 2, text: "import { db } from '../db';" });
   assert.match(filterHitMessage(hit!), /a\.ts, line 2/);
+});
+
+test("a lower revision never replaces a better first attempt", () => {
+  assert.deepEqual(countedAttempt([{ score: 95 }, { score: 90 }]), { counted: { score: 95 }, revisedFrom: null });
+  assert.deepEqual(countedAttempt([{ score: 15 }, { score: 90 }]), { counted: { score: 90 }, revisedFrom: 15 });
+  assert.deepEqual(countedAttempt([{ score: 80 }]), { counted: { score: 80 }, revisedFrom: null });
+  assert.deepEqual(countedAttempt([]), { counted: undefined, revisedFrom: null });
+});
+
+test("skill levels come from the task reviews, limited by follow-ups", () => {
+  const levels = skillLevelsFromTasks([
+    { skillScores: [{ skill: "SQL", score: 5 }], grade: "pass" },
+    { skillScores: [{ skill: "sql", score: 5 }, { skill: "Code review", score: 5 }], grade: "fail" },
+    { skillScores: [{ skill: "Code review", score: 4 }], grade: "weak" },
+  ]);
+  assert.equal(levels.get("sql"), 4);
+  assert.equal(levels.get("code review"), 3);
+});
+
+test("a task that repeats an earlier one is dropped when the day stays full enough", () => {
+  assert.equal(repeatsEarlier("Contribute to Code Review", ["Code Review"]), true);
+  assert.equal(repeatsEarlier("Assist Kayode with a Critical Bug", ["Fix a Small Bug"]), false);
+  const day = [{ title: "Build the Reminder Feature" }, { title: "Contribute to Code Review" }, { title: "Reply to a Clinic" }];
+  assert.deepEqual(dropRepeats(day, ["Code Review"]).map((t) => t.title), ["Build the Reminder Feature", "Reply to a Clinic"]);
+  assert.equal(dropRepeats(day.slice(0, 2), ["Code Review"]).length, 2);
 });

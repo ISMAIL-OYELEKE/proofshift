@@ -6,7 +6,7 @@ import type { Bundle } from "@/lib/server/data";
 import { Badge, Button, ButtonLink, Card, ScoreBadge, Spinner, cx } from "../ui";
 import { TaskPanel } from "./task-panel";
 import { FinishWeek } from "./finish-week";
-import { revisionGrowth } from "@/lib/growth";
+import { countedAttempt, revisionGrowth } from "@/lib/growth";
 
 async function post(url: string, body?: unknown) {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
@@ -98,7 +98,8 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
   const growth = revisionGrowth(
     tasks.map((t) => {
       const all = submissions.filter((s) => s.task_id === t.id);
-      return { revisedFrom: all.length > 1 ? (all[0].score ?? null) : null, score: all.at(-1)?.score ?? null };
+      const { counted, revisedFrom } = countedAttempt(all);
+      return { revisedFrom, score: counted?.score ?? null };
     }),
   );
 
