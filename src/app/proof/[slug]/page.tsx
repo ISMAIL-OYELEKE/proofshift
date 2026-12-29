@@ -6,7 +6,7 @@ import { CopyLinkButton } from "@/components/copy-link-button";
 import { Badge, Card, Logo, ScoreBadge, ScoreRing } from "@/components/ui";
 import { Confetti, Reveal } from "@/components/motion";
 import { getUser } from "@/lib/server/auth";
-import { getProofBySlug } from "@/lib/server/data";
+import { getProofBySlug, ownsJobOfSimulation } from "@/lib/server/data";
 import { FileList } from "@/components/workspace/file-hand-in";
 import { describeSignals, revisionGrowth } from "@/lib/growth";
 import { codeMatches, formatCode } from "@/lib/server/proof";
@@ -20,7 +20,9 @@ async function load(slug: string) {
   // An unpublished proof exists only for its owner.
   const viewer = await getUser().catch(() => null);
   const isOwner = viewer?.id === proof.owner_id;
-  if (!proof.published && !isOwner) return null;
+  // The employer whose job this work was done for can always open it.
+  const isEmployer = !isOwner && !proof.published && !!viewer && (await ownsJobOfSimulation(viewer.id, proof.simulation_id).catch(() => false));
+  if (!proof.published && !isOwner && !isEmployer) return null;
   const snapshot = proof.snapshot as ProofSnapshot;
   return { proof, snapshot, isOwner, intact: codeMatches(snapshot, proof.verification_code) };
 }
@@ -31,7 +33,7 @@ export async function generateMetadata({ params }: PageProps<"/proof/[slug]">): 
   if (!data.proof.published) return { title: "Proof (not published)", robots: { index: false } };
   const { snapshot } = data;
   const title = `${snapshot.candidateName}: ${snapshot.role.jobTitle} proof of work`;
-  const description = `${snapshot.finalReview.rating} rating across a 5-day simulated first week. Average score ${snapshot.averageScore}/100.`;
+  const description = `${snapshot.finalReview.rating} rating across a ${snapshot.totalDays ?? 5}-day simulated first week. Average score ${snapshot.averageScore}/100.`;
   return { title, description, openGraph: { title, description } };
 }
 
@@ -48,7 +50,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
   const issued = new Date(s.issuedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-3 pb-16 pt-4 sm:px-4">
+    <main className="mx-auto w-full max-w-[96rem] flex-1 px-3 pb-16 pt-4 sm:px-4 lg:px-10">
       <Confetti when="new" />
       <div className="flex items-center justify-between gap-4 px-2">
         <Link href="/" className="shrink-0">

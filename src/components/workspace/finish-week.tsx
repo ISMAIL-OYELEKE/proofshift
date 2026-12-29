@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Card, Spinner } from "../ui";
 
-export function FinishWeek({ simulationId, defaultName }: { simulationId: string; defaultName: string }) {
+export function FinishWeek({ simulationId, defaultName, totalDays = 5, forEmployer = false }: { simulationId: string; defaultName: string; totalDays?: number; forEmployer?: boolean }) {
   const router = useRouter();
   const [name, setName] = useState(defaultName);
   const [busy, setBusy] = useState(false);
@@ -29,8 +29,8 @@ export function FinishWeek({ simulationId, defaultName }: { simulationId: string
 
   return (
     <Card className="pop !bg-lime !ring-lime-deep">
-      <p className="font-display text-2xl font-bold">You finished all five days.</p>
-      <p className="mt-1 text-sm text-ink/75">Get your performance review and publish your proof page. This locks the week.</p>
+      <p className="font-display text-2xl font-bold">{totalDays === 5 ? "You finished all five days." : `You finished all ${totalDays} days.`}</p>
+      <p className="mt-1 text-sm text-ink/75">{forEmployer ? "Get your performance review and send your result to the employer. This locks your work." : "Get your performance review and publish your proof page. This locks the week."}</p>
       <label className="mt-4 block text-sm font-medium">
         Name to show on your proof
         <input
@@ -46,7 +46,7 @@ export function FinishWeek({ simulationId, defaultName }: { simulationId: string
             <Spinner /> Writing your review…
           </>
         ) : (
-          "Finish week and get my proof"
+          forEmployer ? "Finish and send to the employer" : "Finish week and get my proof"
         )}
       </Button>
     </Card>

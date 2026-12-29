@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FOLLOWUP_FAIL_CAP, capRating, cappedScore, obviouslyEmpty, ratingCeiling, skillLevelsFromTasks } from "../src/lib/followup.ts";
 import { countedAttempt, describeSignals, revisionGrowth } from "../src/lib/growth.ts";
-import { cleanMaterial, matchToPlan, stripRepeated, isFillTitle, isNoteRevision, repeatedShare, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
+import { cleanMaterial, matchToPlan, stripRepeated, isFillTitle, isNoteRevision, repeatedShare, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, shortWeekPlan, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
+import { rankCandidates } from "../src/lib/ranking.ts";
+import { safeNext } from "../src/lib/next-path.ts";
 import { filterHitMessage, findFilterHit } from "../src/lib/host-filter.ts";
 import { classifyFile, isGradable } from "../src/lib/files.ts";
 import { dropRepeats, looksLikeCsv, joinScenario, repeatsEarlier, splitScenario } from "../src/lib/task-data.ts";
@@ -244,4 +246,33 @@ test("the summary closes its day and partial repeats are cut from the task text"
   assert.equal(out.includes("50% off"), false);
   assert.ok(out.includes("Write a message for WhatsApp"));
   assert.ok(out.includes("Mention the health benefits"));
+});
+
+test("the short version keeps day one and takes the core tasks of days two and three", () => {
+  const t = (title: string, kind: string) => ({ title, kind, brief: "", skills: ["SQL"] }) as WeekPlan[number]["tasks"][number];
+  const week: WeekPlan = [
+    { day: 1, tasks: [t("Intro", "introduce"), t("Small fix", "fix")] },
+    { day: 2, tasks: [t("Build report", "build"), t("Test it", "test")] },
+    { day: 3, tasks: [t("Analyse drop", "analyse"), t("Design", "design")] },
+    { day: 4, tasks: [t("Reply", "communicate"), t("Prioritise", "prioritise")] },
+    { day: 5, tasks: [t("Document", "document"), t("Week summary", "summarise")] },
+  ];
+  const short = shortWeekPlan(week);
+  assert.equal(short.length, 2);
+  assert.deepEqual(short[0].tasks.map((x) => x.title), ["Intro", "Small fix"]);
+  assert.deepEqual(short[1].tasks.map((x) => x.title), ["Build report", "Analyse drop"]);
+  // A week whose day two is thin still gives two core tasks, never the summary.
+  const thin = shortWeekPlan([week[0], { day: 2, tasks: [] }, { day: 3, tasks: [t("Week summary", "summarise")] }, week[3], week[4]]);
+  assert.deepEqual(thin[1].tasks.map((x) => x.title), ["Reply", "Prioritise"]);
+});
+
+test("candidates are ranked finished first, by score, then by how much they could explain", () => {
+  const run = (name: string, score: number | null, passed: number, running: number | null = null) => ({ name, status: score == null ? ("active" as const) : ("completed" as const), runningScore: running, proof: score == null ? null : { averageScore: score, explained: { passed, total: 10 } } });
+  const order = rankCandidates([run("working", null, 0, 95), run("b", 80, 4), run("a", 80, 9), run("top", 91, 2), run("new", null, 0)]).map((r) => r.name);
+  assert.deepEqual(order, ["top", "a", "b", "working", "new"]);
+});
+
+test("only a plain path on this site is accepted as the place to go after sign-in", () => {
+  assert.equal(safeNext("/j/junior-analyst-1a2b"), "/j/junior-analyst-1a2b");
+  for (const bad of ["//evil.example", "https://evil.example", "/j/x?y=1", "j/x", "", undefined]) assert.equal(safeNext(bad), undefined, String(bad));
 });

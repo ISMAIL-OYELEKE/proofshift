@@ -11,9 +11,17 @@ const levels: { value: Seniority; label: string; hint: string }[] = [
   { value: "junior", label: "Junior", hint: "1 to 2 years" },
 ];
 
-const SETUP_STEPS = ["Reading the ad…", "Setting up your company…", "Choosing your manager and team…", "Planning your first morning…"];
+const SETUP_STEPS = ["Reading the ad…", "Setting up the company…", "Choosing the manager and team…", "Planning the tasks…"];
 
-export function NewSimulationForm() {
+const lengths = [
+  { value: 5, label: "Full week", hint: "5 days, about 10 tasks. The fullest picture." },
+  { value: 2, label: "Short version", hint: "2 days, 4 tasks. Quicker for a first screen." },
+] as const;
+
+/** One form for both sides: a person starting their own week, or an employer setting up a job for candidates. */
+export function NewSimulationForm({ variant = "candidate" }: { variant?: "candidate" | "employer" }) {
+  const hiring = variant === "employer";
+  const [totalDays, setTotalDays] = useState<2 | 5>(5);
   const router = useRouter();
   const [mode, setMode] = useState<"ad" | "role">("ad");
   const [jobAd, setJobAd] = useState("");
@@ -34,14 +42,14 @@ export function NewSimulationForm() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/simulations", {
+      const res = await fetch(hiring ? "/api/jobs" : "/api/simulations", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode, jobAd, seniority }),
+        body: JSON.stringify(hiring ? { mode, jobAd, seniority, totalDays } : { mode, jobAd, seniority }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? "Something went wrong.");
-      router.push(`/sim/${body.id}`);
+      router.push(hiring ? `/hire/${body.id}` : `/sim/${body.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
       setBusy(false);
@@ -107,7 +115,7 @@ export function NewSimulationForm() {
         ) : (
           <>
             <label htmlFor="role" className="mt-4 block text-sm font-semibold">
-              The role you&apos;re aiming for
+              {hiring ? "The role you are hiring for" : "The role you\u2019re aiming for"}
             </label>
             <input
               id="role"
@@ -117,13 +125,13 @@ export function NewSimulationForm() {
               placeholder="e.g. Junior data analyst at a Lagos fintech"
               className="field mt-2 text-sm"
             />
-            <p className="mt-2 text-xs text-slate-500">We&apos;ll write a typical job ad for this role and build your week from it.</p>
+            <p className="mt-2 text-xs text-slate-500">{hiring ? "We\u2019ll write a typical job ad for this role and build the tasks from it." : "We\u2019ll write a typical job ad for this role and build your week from it."}</p>
           </>
         )}
       </Card>
 
       <Card>
-        <p className="text-sm font-semibold">Your level</p>
+        <p className="text-sm font-semibold">{hiring ? "Level you are hiring at" : "Your level"}</p>
         <div className="mt-3 grid grid-cols-3 gap-2">
           {levels.map((l) => (
             <button
@@ -142,6 +150,27 @@ export function NewSimulationForm() {
         </div>
       </Card>
 
+      {hiring && (
+        <Card>
+          <p className="text-sm font-semibold">Length</p>
+          <p className="mt-1 text-xs text-slate-500">Every candidate gets the same days and the same tasks.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {lengths.map((l) => (
+              <button
+                key={l.value}
+                type="button"
+                aria-pressed={totalDays === l.value}
+                onClick={() => setTotalDays(l.value)}
+                className={cx("rounded-2xl p-3.5 text-left ring-1 transition", totalDays === l.value ? "bg-ink text-white ring-ink" : "ring-slate-200 hover:ring-slate-400")}
+              >
+                <span className="block text-sm font-semibold">{l.label}</span>
+                <span className={cx("block text-xs", totalDays === l.value ? "text-white/60" : "text-slate-500")}>{l.hint}</span>
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {error && <p className="pop rounded-2xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
       <Button onClick={start} disabled={busy || jobAd.trim().length < (mode === "ad" ? 80 : 4)} className="w-full py-3 text-base">
         {busy ? (
@@ -149,7 +178,7 @@ export function NewSimulationForm() {
             <Spinner /> {SETUP_STEPS[step]}
           </>
         ) : (
-          "Start my first week"
+          hiring ? "Set up this job" : "Start my first week"
         )}
       </Button>
       {busy && (

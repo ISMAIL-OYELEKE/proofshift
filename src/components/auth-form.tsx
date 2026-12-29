@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { backend } from "@/lib/backend-browser";
 import { AuthShell } from "./auth-shell";
-import { ArrowDot, Button, Spinner } from "./ui";
+import { ArrowDot, Button, Spinner, cx } from "./ui";
 
 const messages: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "That email and password don't match.",
@@ -13,8 +13,17 @@ const messages: Record<string, string> = {
   PASSWORD_TOO_SHORT: "Use at least 8 characters for your password.",
 };
 
-export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+type Kind = "candidate" | "employer";
+const KINDS: { value: Kind; label: string; hint: string }[] = [
+  { value: "candidate", label: "I want to practise a job", hint: "Work a simulated first week and get a proof page" },
+  { value: "employer", label: "I am hiring", hint: "Give every applicant the same real tasks" },
+];
+
+/** next is where to go after signing in: only a path inside this site, never another address. */
+export function AuthForm({ mode, next, startAs = "candidate" }: { mode: "login" | "signup"; next?: string; startAs?: Kind }) {
   const router = useRouter();
+  const [kind, setKind] = useState<Kind>(startAs);
+  const suffix = next ? `?next=${encodeURIComponent(next)}` : "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -28,6 +37,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     const email = String(form.get("email")).trim();
     const password = String(form.get("password"));
     const auth = backend().auth;
+    // Remembered for a day, so the choice survives an email check before the first sign-in.
+    if (mode === "signup") document.cookie = `ps_kind=${kind}; path=/; max-age=86400; samesite=lax`;
 
     const result =
       mode === "signup"
@@ -54,15 +65,38 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       setInfo("Check your email to verify your account, then sign in.");
       return;
     }
-    router.push("/dashboard");
+    if (mode === "signup") {
+      await fetch("/api/profile", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind }) }).catch(() => null);
+    }
+    // Signing in lands on "My weeks", which sends an employer on to their jobs.
+    router.push(next ?? (mode === "signup" && kind === "employer" ? "/hire" : "/dashboard"));
     router.refresh();
   }
 
   return (
     <AuthShell>
       <h1 className="font-display text-4xl font-bold">{mode === "signup" ? "Create your account" : "Welcome back"}</h1>
-      <p className="mt-2 text-slate-600">{mode === "signup" ? "Free. Your first simulated week starts in a minute." : "Sign in to continue your week."}</p>
+      <p className="mt-2 text-slate-600">{mode === "signup" ? (kind === "employer" ? "Free. Your first job link is ready in a few minutes." : "Free. Your first simulated week starts in a minute.") : "Sign in to continue."}</p>
       <form onSubmit={onSubmit} className="mt-8 space-y-4">
+        {mode === "signup" && (
+          <fieldset>
+            <legend className="text-sm font-medium">What brings you here?</legend>
+            <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+              {KINDS.map((k) => (
+                <button
+                  key={k.value}
+                  type="button"
+                  aria-pressed={kind === k.value}
+                  onClick={() => setKind(k.value)}
+                  className={cx("rounded-2xl p-3.5 text-left ring-1 transition", kind === k.value ? "bg-ink text-white ring-ink" : "ring-slate-200 hover:ring-slate-400")}
+                >
+                  <span className="block text-sm font-semibold">{k.label}</span>
+                  <span className={cx("mt-0.5 block text-xs leading-5", kind === k.value ? "text-white/65" : "text-slate-500")}>{k.hint}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
         {mode === "signup" && (
           <label className="block text-sm font-medium">
             Full name
@@ -96,14 +130,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         {mode === "signup" ? (
           <>
             Already have an account?{" "}
-            <Link href="/login" className="font-semibold text-brand-700 hover:underline">
+            <Link href={`/login${suffix}`} className="font-semibold text-brand-700 hover:underline">
               Sign in
             </Link>
           </>
         ) : (
           <>
             New here?{" "}
-            <Link href="/signup" className="font-semibold text-brand-700 hover:underline">
+            <Link href={`/signup${suffix}`} className="font-semibold text-brand-700 hover:underline">
               Create an account
             </Link>
           </>

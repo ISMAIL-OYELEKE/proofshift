@@ -8,7 +8,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <main className="flex flex-1 flex-col">
       <header className="border-b border-slate-200">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-[96rem] items-center justify-between px-4 sm:px-6 lg:px-10">
           <Link href="/">
             <Logo />
           </Link>

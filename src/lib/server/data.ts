@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { db } from "./db";
+import { db } from "@/lib/server/db";
 import type { FileKind, FileMeta } from "@/lib/files";
 import type { DayPlan, FinalReview, FollowUpGrade, Review, Role, Seniority, WorkSignals } from "@/lib/schemas";
 import { joinScenario } from "@/lib/task-data";
@@ -15,7 +15,14 @@ export type SimulationRow = {
   current_day: number;
   final_review: FinalReview | null;
   created_at: string;
+  /** Set when this run belongs to an employer's job (hiring mode). */
+  job_id: string | null;
+  total_days: number;
+  candidate_name: string | null;
 };
+export type AccountKind = "candidate" | "employer";
+export type JobRow = { id: string; owner_id: string; slug: string; job_ad: string; seniority: Seniority; role: Role; total_days: number; status: "open" | "closed"; created_at: string };
+export type JobDayRow = { id: string; job_id: string; day_number: number; plan: DayPlan; created_at: string };
 export type DayRow = { id: string; simulation_id: string; day_number: number; focus: string; manager_brief: string; created_at: string };
 export type TaskRow = {
   id: string;
@@ -63,10 +70,10 @@ export async function getSimulation(userId: string, id: string) {
 export async function listSimulations(userId: string) {
   const res = await db()
     .from("simulations")
-    .select("id, role, seniority, status, current_day, created_at")
+    .select("id, role, seniority, status, current_day, created_at, job_id, total_days")
     .eq("owner_id", userId)
     .order("created_at", { ascending: false });
-  return check(res, "list simulations") as Pick<SimulationRow, "id" | "role" | "seniority" | "status" | "current_day" | "created_at">[];
+  return check(res, "list simulations") as Pick<SimulationRow, "id" | "role" | "seniority" | "status" | "current_day" | "created_at" | "job_id" | "total_days">[];
 }
 
 type ProofSummary = { simulation_id: string; slug: string; published: boolean; created_at: string; averageScore: number | null; rating: string | null };
@@ -116,6 +123,8 @@ export async function countSimulationsSince(userId: string, since: Date) {
     .from("simulations")
     .select("id", { count: "exact", head: true })
     .eq("owner_id", userId)
+    // A run of an employer's job is limited by that job, not by the candidate's own daily weeks.
+    .is("job_id", null)
     .gte("created_at", since.toISOString());
   if (res.error) throw new Error(`count simulations: ${res.error.message}`);
   return res.count ?? 0;
@@ -124,6 +133,174 @@ export async function countSimulationsSince(userId: string, since: Date) {
 export async function insertSimulation(userId: string, jobAd: string, seniority: Seniority, role: Role) {
   const res = await db().from("simulations").insert({ owner_id: userId, job_ad: jobAd, seniority, role }).select("id").single();
   return (check(res, "save simulation") as { id: string }).id;
+}
+
+// ---------- Hiring mode ----------
+
+export async function getAccountKind(userId: string): Promise<AccountKind | null> {
+  const res = await db().from("profiles").select("kind").eq("user_id", userId).maybeSingle();
+  return (check(res, "load profile") as { kind: AccountKind } | null)?.kind ?? null;
+}
+
+export async function setAccountKind(userId: string, kind: AccountKind) {
+  const existing = await getAccountKind(userId);
+  const res = existing
+    ? await db().from("profiles").update({ kind }).eq("user_id", userId).select("user_id")
+    : await db().from("profiles").insert({ user_id: userId, kind }).select("user_id");
+  check(res, "save profile");
+}
+
+export async function insertJob(userId: string, slug: string, jobAd: string, seniority: Seniority, role: Role, totalDays: number) {
+  const res = await db().from("jobs").insert({ owner_id: userId, slug, job_ad: jobAd, seniority, role, total_days: totalDays }).select("id").single();
+  return (check(res, "save job") as { id: string }).id;
+}
+
+export async function listJobs(userId: string) {
+  const res = await db().from("jobs").select("id, slug, role, seniority, total_days, status, created_at").eq("owner_id", userId).order("created_at", { ascending: false });
+  return check(res, "list jobs") as Pick<JobRow, "id" | "slug" | "role" | "seniority" | "total_days" | "status" | "created_at">[];
+}
+
+/** A job, for the employer who owns it. */
+export async function getJob(userId: string, id: string) {
+  const res = await db().from("jobs").select("*").eq("id", id).eq("owner_id", userId).maybeSingle();
+  return check(res, "load job") as JobRow | null;
+}
+
+/** A job by its share link, for anyone. Callers decide what a visitor may see. */
+export async function getJobBySlug(slug: string) {
+  const res = await db().from("jobs").select("*").eq("slug", slug).maybeSingle();
+  return check(res, "load job") as JobRow | null;
+}
+
+export async function getJobById(id: string) {
+  const res = await db().from("jobs").select("*").eq("id", id).maybeSingle();
+  return check(res, "load job") as JobRow | null;
+}
+
+export async function setJobStatus(userId: string, id: string, status: JobRow["status"]) {
+  const res = await db().from("jobs").update({ status }).eq("id", id).eq("owner_id", userId).select("id");
+  return (check(res, "update job") as { id: string }[]).length > 0;
+}
+
+export async function countJobsSince(userId: string, since: Date) {
+  const res = await db().from("jobs").select("id", { count: "exact", head: true }).eq("owner_id", userId).gte("created_at", since.toISOString());
+  if (res.error) throw new Error(`count jobs: ${res.error.message}`);
+  return res.count ?? 0;
+}
+
+export async function listJobDays(jobId: string) {
+  const res = await db().from("job_days").select("*").eq("job_id", jobId).order("day_number");
+  return check(res, "load job days") as JobDayRow[];
+}
+
+/**
+ * Saves a job's tasks for one day and returns the copy that counts. If two
+ * people reach the same day at the same moment, the first one saved wins and
+ * both get that one, so every candidate still works the same tasks.
+ */
+export async function saveJobDay(jobId: string, dayNumber: number, plan: DayPlan): Promise<DayPlan> {
+  const res = await db().from("job_days").insert({ job_id: jobId, day_number: dayNumber, plan }).select("id");
+  if (!res.error) return plan;
+  const saved = (await listJobDays(jobId)).find((d) => d.day_number === dayNumber);
+  if (saved) return saved.plan;
+  throw new Error(`save job day: ${res.error.message}`);
+}
+
+/** The signed-in candidate's own run of a job, if they started one. */
+export async function getJobRun(userId: string, jobId: string) {
+  const res = await db().from("simulations").select("id, status, current_day").eq("job_id", jobId).eq("owner_id", userId).maybeSingle();
+  return check(res, "load job run") as Pick<SimulationRow, "id" | "status" | "current_day"> | null;
+}
+
+export async function countJobRuns(jobId: string) {
+  const res = await db().from("simulations").select("id", { count: "exact", head: true }).eq("job_id", jobId);
+  if (res.error) throw new Error(`count job runs: ${res.error.message}`);
+  return res.count ?? 0;
+}
+
+export async function insertJobRun(userId: string, job: JobRow, candidateName: string) {
+  const res = await db()
+    .from("simulations")
+    .insert({ owner_id: userId, job_ad: job.job_ad, seniority: job.seniority, role: job.role, job_id: job.id, total_days: job.total_days, candidate_name: candidateName })
+    .select("id")
+    .single();
+  return (check(res, "save job run") as { id: string }).id;
+}
+
+export type CandidateRun = {
+  id: string;
+  ownerId: string;
+  name: string;
+  status: SimulationRow["status"];
+  currentDay: number;
+  startedAt: string;
+  /** Tasks reviewed so far, and the average of their counted scores. */
+  tasksDone: number;
+  runningScore: number | null;
+  proof: { slug: string; averageScore: number | null; rating: string | null; explained: { passed: number; total: number } | null; finishedAt: string } | null;
+};
+
+/** Everyone who started a job, with what the employer's list needs. Callers must check the job belongs to the asker. */
+export async function listJobRuns(jobId: string): Promise<CandidateRun[]> {
+  const simsRes = await db().from("simulations").select("id, owner_id, status, current_day, created_at, candidate_name").eq("job_id", jobId).order("created_at");
+  const sims = check(simsRes, "list job runs") as (Pick<SimulationRow, "id" | "owner_id" | "status" | "current_day" | "created_at" | "candidate_name">)[];
+  if (sims.length === 0) return [];
+  const ids = sims.map((s) => s.id);
+  const [subsRes, proofsRes] = await Promise.all([
+    db().from("submissions").select("simulation_id, task_id, attempt, score").in("simulation_id", ids),
+    db().from("proofs").select("simulation_id, slug, snapshot, created_at").in("simulation_id", ids),
+  ]);
+  const subs = check(subsRes, "load job submissions") as { simulation_id: string; task_id: string; attempt: number; score: number | null }[];
+  const proofs = check(proofsRes, "load job proofs") as { simulation_id: string; slug: string; created_at: string; snapshot: { candidateName?: string; averageScore?: number; explained?: { passed: number; total: number }; finalReview?: { rating?: string } } | null }[];
+  return sims.map((s) => {
+    // The better attempt of each task counts, as on the proof page.
+    const best = new Map<string, number>();
+    for (const x of subs) if (x.simulation_id === s.id && x.score != null) best.set(x.task_id, Math.max(best.get(x.task_id) ?? 0, x.score));
+    const scores = [...best.values()];
+    const p = proofs.find((x) => x.simulation_id === s.id);
+    return {
+      id: s.id,
+      ownerId: s.owner_id,
+      name: p?.snapshot?.candidateName ?? s.candidate_name ?? "Candidate",
+      status: s.status,
+      currentDay: s.current_day,
+      startedAt: s.created_at,
+      tasksDone: scores.length,
+      runningScore: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
+      proof: p
+        ? { slug: p.slug, averageScore: p.snapshot?.averageScore ?? null, rating: p.snapshot?.finalReview?.rating ?? null, explained: p.snapshot?.explained ? { passed: p.snapshot.explained.passed, total: p.snapshot.explained.total } : null, finishedAt: p.created_at }
+        : null,
+    };
+  });
+}
+
+/** How many candidates each of an employer's jobs has, started and finished. */
+export async function countRunsByJob(jobIds: string[]) {
+  const counts = new Map<string, { started: number; finished: number }>();
+  if (jobIds.length === 0) return counts;
+  const res = await db().from("simulations").select("job_id, status").in("job_id", jobIds);
+  for (const r of check(res, "count job runs") as { job_id: string; status: SimulationRow["status"] }[]) {
+    const c = counts.get(r.job_id) ?? { started: 0, finished: 0 };
+    c.started++;
+    if (r.status === "completed") c.finished++;
+    counts.set(r.job_id, c);
+  }
+  return counts;
+}
+
+/** True when the file belongs to work done for a job the asker owns. */
+export async function ownsJobOfSubmission(userId: string, submissionId: string) {
+  const res = await db().from("submissions").select("simulation_id").eq("id", submissionId).maybeSingle();
+  const simId = (check(res, "load submission simulation") as { simulation_id: string } | null)?.simulation_id;
+  return simId ? ownsJobOfSimulation(userId, simId) : false;
+}
+
+/** True when this simulation is a run of a job the asker owns: an employer may open their candidates' proofs. */
+export async function ownsJobOfSimulation(userId: string, simulationId: string) {
+  const res = await db().from("simulations").select("job_id").eq("id", simulationId).maybeSingle();
+  const jobId = (check(res, "load simulation job") as { job_id: string | null } | null)?.job_id;
+  if (!jobId) return false;
+  return !!(await getJob(userId, jobId));
 }
 
 export async function insertDay(userId: string, sim: SimulationRow, dayNumber: number, plan: DayPlan) {

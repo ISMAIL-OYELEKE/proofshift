@@ -3,7 +3,7 @@ import { Logo } from "@/components/ui";
 
 export default function Loading() {
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-3 pb-16 pt-4 sm:px-4" aria-busy="true" aria-label="Loading proof page">
+    <main className="mx-auto w-full max-w-[96rem] flex-1 px-3 pb-16 pt-4 sm:px-4 lg:px-10" aria-busy="true" aria-label="Loading proof page">
       <div className="px-2 py-1">
         <Logo className="text-base sm:text-lg" />
       </div>

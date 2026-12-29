@@ -269,6 +269,26 @@ export function tidyWeekPlan(plan: WeekPlan, roleSkills: string[] = []): WeekPla
   });
 }
 
+/**
+ * The 2-day version of a week, for employers who want a shorter assessment:
+ * the first day as planned, then one day of the role's core work (the first
+ * task of Day 2 and of Day 3, which are the everyday task and the judgement
+ * call). The introduction and the week summary never land on the second day.
+ */
+export function shortWeekPlan(plan: WeekPlan): WeekPlan {
+  const day = (n: number) => plan.find((d) => d.day === n)?.tasks ?? [];
+  const core = (t: WeekPlan[number]["tasks"][number]) => !["introduce", "summarise"].includes(kindKey(t.kind));
+  const picked = [day(2).find(core), day(3).find(core)].filter((t): t is WeekPlan[number]["tasks"][number] => !!t);
+  for (const t of [2, 3, 4, 5].flatMap(day).filter(core)) {
+    if (picked.length >= MIN_TASKS_PER_DAY) break;
+    if (!picked.includes(t)) picked.push(t);
+  }
+  return [
+    { day: 1, tasks: upTo(day(1), 2) },
+    { day: 2, tasks: picked },
+  ];
+}
+
 /** Tidies task material: real line breaks, and no "CSV data: '...'" wrapper around a table. */
 export function cleanMaterial(data: string) {
   let d = data.replace(/(\\r)?\\n/g, "\n").replace(/\\t/g, "\t").trim();
@@ -418,6 +438,8 @@ export type ProofSnapshot = {
     managerTitle: string;
   };
   averageScore: number;
+  /** How many days the simulation ran: 5 for a full week, 2 for an employer's short version. Missing on older proofs (5). */
+  totalDays?: number;
   /** How many follow-up answers passed, out of how many were asked. Missing on older proofs. */
   explained?: { passed: number; weak: number; failed: number; total: number };
   days: {

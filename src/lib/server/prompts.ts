@@ -9,6 +9,13 @@ export const DAY_FOCUS: Record<number, string> = {
   5: "Wrap-up: one last real piece of work that closes a loose end from the week, then one summary of the week for the manager. Never two summaries.",
 };
 
+const SHORT_FOCUS: Record<number, string> = {
+  1: DAY_FOCUS[1],
+  2: "Core work and a judgement call: the bread-and-butter task of this role, then a harder one where the person must make a choice and explain it. This is the last day, but do not ask for a summary of the days.",
+};
+/** What a day is for. An employer's short version runs 2 days instead of 5. */
+export const dayFocus = (day: number, totalDays = 5) => (totalDays === 2 ? SHORT_FOCUS[day] : DAY_FOCUS[day]) ?? DAY_FOCUS[2];
+
 export function parseAdInstructions() {
   return `You turn a job advertisement into a realistic workplace for a job simulation.
 Read the ad carefully and extract the real role. Keep the company, title, tools and skills faithful to the ad.

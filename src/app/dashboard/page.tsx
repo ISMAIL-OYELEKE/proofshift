@@ -1,16 +1,27 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
 import { CountUp } from "@/components/motion";
 import { ArrowDot, Badge, ButtonLink, ScoreRing, cx } from "@/components/ui";
 import { requireUser } from "@/lib/server/auth";
-import { listProofSummaries, listSimulations } from "@/lib/server/data";
+import { getAccountKind, listProofSummaries, listSimulations, setAccountKind } from "@/lib/server/data";
 
 export const metadata: Metadata = { title: "My weeks", description: "Your simulated first weeks, their scores and your proof pages." };
 
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
   const user = await requireUser();
-  const [sims, proofs] = await Promise.all([listSimulations(user.id), listProofSummaries(user.id)]);
+  const [sims, proofs, savedKind] = await Promise.all([listSimulations(user.id), listProofSummaries(user.id), getAccountKind(user.id).catch(() => null)]);
+  // Someone who chose "I am hiring" at sign-up but had to confirm their email
+  // first arrives here with the choice still in a cookie: save it now.
+  let kind = savedKind;
+  if (!kind && (await cookies()).get("ps_kind")?.value === "employer") {
+    kind = "employer";
+    await setAccountKind(user.id, "employer").catch(() => null);
+  }
+  // Signing in lands here. An employer goes on to their jobs, unless they asked for their own weeks.
+  if (kind === "employer" && !(await searchParams).stay) redirect("/hire");
   const scores = [...proofs.values()].map((p) => p.averageScore).filter((n): n is number => typeof n === "number");
   const completed = sims.filter((s) => s.status === "completed").length;
   const open = sims.find((s) => s.status !== "completed");
@@ -18,7 +29,7 @@ export default async function Dashboard() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-10 sm:px-6">
+      <main className="mx-auto w-full max-w-[96rem] flex-1 px-4 pb-16 pt-10 sm:px-6 lg:px-10">
         <section className="rise flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">My weeks</p>
@@ -71,7 +82,8 @@ export default async function Dashboard() {
                   <div className="lift grid gap-4 rounded-3xl bg-white p-5 ring-1 ring-slate-200 sm:grid-cols-[1fr_auto] sm:items-center sm:p-6">
                     <Link href={`/sim/${s.id}`} className="block min-w-0">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <Badge tone={done ? "dark" : "lime"}>{done ? "Completed" : `Day ${s.current_day} of 5`}</Badge>
+                        <Badge tone={done ? "dark" : "lime"}>{done ? "Completed" : `Day ${s.current_day} of ${s.total_days ?? 5}`}</Badge>
+                        {s.job_id && <Badge>For an employer</Badge>}
                         <span className="text-xs text-slate-500">{new Date(done && proof ? proof.created_at : s.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
                       </div>
                       <h2 className="font-display mt-3 text-xl font-bold leading-tight sm:text-2xl">{s.role.jobTitle}</h2>
@@ -79,8 +91,8 @@ export default async function Dashboard() {
                         {s.role.companyName}, {s.role.location}
                       </p>
                       {!done && (
-                        <div className="mt-4 flex max-w-xs gap-1" aria-label={`Day ${s.current_day} of 5`}>
-                          {[1, 2, 3, 4, 5].map((n) => (
+                        <div className="mt-4 flex max-w-xs gap-1" aria-label={`Day ${s.current_day} of ${s.total_days ?? 5}`}>
+                          {Array.from({ length: s.total_days ?? 5 }, (_, k) => k + 1).map((n) => (
                             <span key={n} className={cx("h-1.5 flex-1", n < s.current_day ? "bg-ink" : n === s.current_day ? "bg-lime-deep" : "bg-slate-200")} />
                           ))}
                         </div>

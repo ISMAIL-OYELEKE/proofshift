@@ -19,6 +19,8 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
   const router = useRouter();
   const { sim, days, tasks, submissions, messages, proof } = bundle;
   const role = sim.role;
+  const totalDays = sim.total_days ?? 5;
+  const dayNumbers = Array.from({ length: totalDays }, (_, i) => i + 1);
 
   const latestScore = (taskId: string) => countedAttempt(submissions.filter((s) => s.task_id === taskId)).counted?.score ?? null;
   const dayStats = days.map((d) => {
@@ -104,15 +106,16 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
   );
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-3 pb-16 pt-4 sm:px-4">
+    <main className="mx-auto w-full max-w-[96rem] flex-1 px-3 pb-16 pt-4 sm:px-4 lg:px-10">
       <section className="night rise relative isolate overflow-hidden rounded-4xl p-5 text-white sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm text-white/55">
-              <Link href="/dashboard" className="hover:text-white">
+              <Link href="/dashboard?stay=1" className="hover:text-white">
                 My weeks
               </Link>{" "}
               / {role.companyName}
+              {sim.job_id ? " / work sample for an employer" : ""}
             </p>
             <h1 className="font-display mt-2 text-3xl font-bold leading-[1.05] sm:text-5xl">{role.jobTitle}</h1>
             <p className="mt-2 text-sm text-white/70">
@@ -136,8 +139,8 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
           )}
         </div>
 
-        <ol className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-5 sm:overflow-visible sm:px-0">
-          {[1, 2, 3, 4, 5].map((n) => {
+        <ol className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:grid sm:overflow-visible sm:px-0" style={{ gridTemplateColumns: `repeat(${totalDays}, minmax(0, 1fr))` }}>
+          {dayNumbers.map((n) => {
             const stat = dayStats.find((d) => d.day.day_number === n);
             const active = n === current?.day.day_number;
             return (
@@ -235,7 +238,7 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
             {sim.status === "active" && lastDay?.done && lastDayPending && current.day.id === lastDay.day.id && (
               <div className="pop rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">
                 <p>
-                  {role.manager.name.split(" ")[0]} has a question waiting on {lastDayWaiting.length === 1 ? "this task" : "these tasks"}. Answer to {lastDay.day.day_number < 5 ? "start the next day" : "finish the week"}:
+                  {role.manager.name.split(" ")[0]} has a question waiting on {lastDayWaiting.length === 1 ? "this task" : "these tasks"}. Answer to {lastDay.day.day_number < totalDays ? "start the next day" : "finish"}:
                 </p>
                 <ul className="mt-1 space-y-1">
                   {lastDayWaiting.map((t) => (
@@ -248,7 +251,7 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
                 </ul>
               </div>
             )}
-            {sim.status === "active" && lastDay?.done && !lastDayPending && lastDay.day.day_number < 5 && current.day.id === lastDay.day.id && (
+            {sim.status === "active" && lastDay?.done && !lastDayPending && lastDay.day.day_number < totalDays && current.day.id === lastDay.day.id && (
               <Button onClick={nextDay} disabled={busy} className="w-full">
                 {busy ? (
                   <>
@@ -263,7 +266,7 @@ export function Workspace({ bundle, defaultName }: { bundle: Bundle; defaultName
           </aside>
 
           <section className="min-w-0 space-y-6">
-            {sim.status === "active" && lastDay?.done && !lastDayPending && lastDay.day.day_number === 5 && <FinishWeek simulationId={sim.id} defaultName={defaultName} />}
+            {sim.status === "active" && lastDay?.done && !lastDayPending && lastDay.day.day_number >= totalDays && <FinishWeek simulationId={sim.id} defaultName={defaultName} totalDays={totalDays} forEmployer={!!sim.job_id} />}
             {proof && (
               <Card className="!bg-lime !ring-lime-deep">
                 <p className="font-display text-xl font-bold">{proof.published ? "Week complete. Your proof page is live." : "Week complete. Your proof page is unpublished."}</p>

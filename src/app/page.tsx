@@ -50,7 +50,7 @@ export default async function Home() {
       <SiteHeader />
       <main className="flex-1">
         {/* ---------- Hero ---------- */}
-        <section className="mx-auto grid max-w-6xl gap-10 px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:grid-cols-[1.1fr_1fr] lg:items-start lg:gap-12">
+        <section className="mx-auto grid max-w-[96rem] gap-10 px-4 pb-16 pt-12 sm:px-6 lg:px-10 sm:pt-16 lg:grid-cols-[1.1fr_1fr] lg:items-start lg:gap-12">
           <div className="rise">
             <p className={eyebrow}>For graduates told &ldquo;2 years experience required&rdquo;</p>
             <h1 className="font-display mt-5 text-5xl font-bold leading-[0.98] sm:text-6xl">
@@ -90,7 +90,7 @@ export default async function Home() {
         </div>
 
         {/* ---------- The week in numbers ---------- */}
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+        <section className="mx-auto max-w-[96rem] px-4 py-16 sm:px-6 lg:px-10 sm:py-20">
           <Reveal>
             <p className={eyebrow}>What it is</p>
             <h2 className="font-display mt-4 max-w-3xl text-3xl font-bold leading-[1.08] sm:text-5xl">A first week of real work, reviewed honestly and shown in public.</h2>
@@ -107,7 +107,7 @@ export default async function Home() {
 
         {/* ---------- How it works ---------- */}
         <section id="how" className="scroll-mt-20 border-y border-slate-200 bg-white py-16 sm:py-20">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.4fr]">
+          <div className="mx-auto grid max-w-[96rem] gap-10 px-4 sm:px-6 lg:px-10 lg:grid-cols-[1fr_1.4fr]">
             <Reveal className="lg:sticky lg:top-24 lg:self-start">
               <p className={eyebrow}>How it works</p>
               <h2 className="font-display mt-4 text-3xl font-bold leading-[1.08] sm:text-5xl">From a job ad to evidence, in four steps.</h2>
@@ -132,7 +132,7 @@ export default async function Home() {
 
         {/* ---------- The proof ---------- */}
         <section id="proof" className="night scroll-mt-20 py-16 text-white sm:py-20">
-          <div className="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:items-center">
+          <div className="mx-auto grid max-w-[96rem] gap-12 px-4 sm:px-6 lg:px-10 lg:grid-cols-2 lg:items-center">
             <Reveal>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/55">The proof page</p>
               <h2 className="font-display mt-4 text-3xl font-bold leading-[1.08] sm:text-5xl">Proof an employer can open and check.</h2>
@@ -191,15 +191,18 @@ export default async function Home() {
         </section>
 
         {/* ---------- Employers ---------- */}
-        <section id="employers" className="scroll-mt-20 mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+        <section id="employers" className="scroll-mt-20 mx-auto max-w-[96rem] px-4 py-16 sm:px-6 lg:px-10 sm:py-20">
           <Reveal className="grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-start">
             <div>
-              <p className={eyebrow}>For employers, coming soon</p>
+              <p className={eyebrow}>For employers</p>
               <h2 className="font-display mt-4 text-3xl font-bold leading-[1.1] sm:text-4xl">Hire on what people can do, whatever years they could not get.</h2>
-              <p className="mt-4 max-w-xl leading-7 text-slate-600">Hiring mode gives you one link for a role. Every applicant works the same tasks, and you get a ranked shortlist with the work to back it.</p>
+              <p className="mt-4 max-w-xl leading-7 text-slate-600">Hiring mode gives you one link for a role. Every applicant works the same tasks, over a full week or a short 2 days, and you get a ranked shortlist with the work to back it.</p>
+              <ButtonLink href={user ? "/hire/new" : "/signup?as=employer"} variant="dark" className="mt-6">
+                Set up a job <ArrowDot />
+              </ButtonLink>
             </div>
             <ol className="border-t border-slate-300 text-sm">
-              {["Paste your job ad and share one link", "Every applicant gets the same week", "Open a ranked list with their real work"].map((t, i) => (
+              {["Paste your job ad and share one link", "Every applicant gets the same tasks", "Open a ranked list with their real work"].map((t, i) => (
                 <li key={t} className="flex items-baseline gap-4 border-b border-slate-300 py-4 font-medium">
                   <span className="font-mono text-xs text-slate-500">0{i + 1}</span>
                   {t}
@@ -211,7 +214,7 @@ export default async function Home() {
 
         {/* ---------- Why ---------- */}
         <section className="border-t border-slate-200">
-          <Reveal className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+          <Reveal className="mx-auto max-w-[96rem] px-4 py-16 sm:px-6 lg:px-10 sm:py-20">
             <p className={eyebrow}>Why this exists</p>
             <p className="font-display mt-5 max-w-4xl text-2xl font-medium leading-snug sm:text-4xl">
               Millions of graduates, in Nigeria and across Africa, can&apos;t get hired without experience and can&apos;t get experience without being hired.{" "}
@@ -222,7 +225,7 @@ export default async function Home() {
 
         {/* ---------- Call to action ---------- */}
         <section className="bg-lime">
-          <Reveal className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-8 px-4 py-14 sm:px-6 sm:py-16">
+          <Reveal className="mx-auto flex max-w-[96rem] flex-wrap items-end justify-between gap-8 px-4 py-14 sm:px-6 lg:px-10 sm:py-16">
             <div>
               <h2 className="font-display max-w-2xl text-4xl font-bold leading-[1.02] text-ink sm:text-6xl">Your first week starts in a minute.</h2>
               <p className="mt-4 max-w-md text-ink/75">Bring a job ad you care about. Leave with something to show for it.</p>
@@ -233,7 +236,7 @@ export default async function Home() {
           </Reveal>
         </section>
       </main>
-      <footer className={`mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-8 text-sm text-slate-500 sm:px-6 ${user ? "" : "pb-24 sm:pb-8"}`}>
+      <footer className={`mx-auto flex w-full max-w-[96rem] flex-wrap items-center justify-between gap-3 px-4 py-8 text-sm text-slate-500 sm:px-6 lg:px-10 ${user ? "" : "pb-24 sm:pb-8"}`}>
         <Logo className="text-base" />
         <p>Built on AWS Amplify. Made in Lagos.</p>
       </footer>

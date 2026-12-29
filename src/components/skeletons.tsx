@@ -4,7 +4,7 @@ import { Logo } from "./ui";
 export function HeaderSkeleton() {
   return (
     <div className="border-b border-slate-200 bg-paper">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-[96rem] items-center justify-between px-4 sm:px-6 lg:px-10">
         <Logo />
         <div className="skeleton h-9 w-28" />
       </div>

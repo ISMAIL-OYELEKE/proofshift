@@ -7,7 +7,7 @@ import { cx } from "./ui";
 /** A link in the top bar that is underlined on the page it points to. */
 export function NavLink({ href, children, match }: { href: string; children: ReactNode; match?: string }) {
   const path = usePathname();
-  const active = path === href || (match ? path.startsWith(match) : false);
+  const active = path === href || (match ? path.startsWith(match) && !path.endsWith("/new") : false);
   return (
     <Link
       href={href}
