@@ -203,6 +203,11 @@ function mockFinal(text: string) {
       evidence: "Seen across this week's tasks and reviews.",
     })),
     reference: `${name} worked a simulated first week on my team and handled every task we gave them. Their work was honest, organised and improved noticeably after feedback, which is exactly what I look for in a new hire. They ask good questions rather than guessing, and they write updates that are easy to act on. I would be glad to have them on a real team.`,
+    cvBullets: [
+      `Resolved a recurring customer complaint, scoring ${Math.round(avg)}/100 in manager review, by tracing the cause across five branch records and proposing a fix`,
+      "Chose between two delivery approaches, as measured by a manager-reviewed recommendation, by weighing cost, time and risk in a 200-word written case",
+      "Re-planned a working day after an urgent request, as measured by all deadlines kept, by ranking four competing tasks and explaining the order",
+    ],
     nextSteps: [
       { step: "Practise writing short, structured recommendations", resource: "Google Technical Writing courses (free)" },
       { step: "Build a small portfolio project in this field", resource: "freeCodeCamp" },

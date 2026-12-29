@@ -18,7 +18,11 @@ ProofShift gives anyone with a phone and a job ad a way to practise the real wor
 2. **Work Day 1 to Day 5.** Each morning the manager sends a brief with 2 to 3 tasks tied to the role's skills: emails to customers, SQL queries, campaign briefs, bug fixes, analyses.
 3. **Ask your manager.** A chat per task, in character, that clarifies but never does the work for you.
 4. **Get reviewed.** Every submission gets a score out of 100, per-skill scores, what worked, what to improve, and one revision.
-5. **Earn your proof.** After Day 5 you get a performance review, skill levels with evidence, a reference-style paragraph, and a public proof page with your actual work and a verification code.
+5. **Earn your proof.** After Day 5 you get a performance review, skill levels with evidence, a reference-style paragraph, and a public proof page with your actual work and a verification code. If your average is 70 or more you also get a ready-to-copy CV entry: bullet points in the "accomplished X, as measured by Y, by doing Z" form, written only from work you handed in, labelled as a simulated job and carrying the proof link.
+
+### Hiring mode
+
+An employer picks "I am hiring" at sign-up, pastes a job ad and chooses a full week (5 days) or a short version (2 days). ProofShift writes the tasks once and gives the employer one link. Every candidate who opens the link works exactly the same tasks, and the employer sees a ranked list: score, how many surprise questions each candidate could explain, and a link to the work behind every score.
 
 Growth is measured on revisions (the same task before and after the manager's feedback) and shown on the proof page, so improvement is measurable.
 

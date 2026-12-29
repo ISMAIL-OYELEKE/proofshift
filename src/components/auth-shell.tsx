@@ -21,7 +21,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           <p className="mt-6 text-center text-sm leading-6 text-slate-500">
             <span className="font-semibold text-ink">Practise a real job, or hire on real work.</span>
             <br />
-            Five days of real tasks from a real job ad, honest reviews, and a proof page employers can check.
+            Real tasks from a real job ad, honest reviews, a proof page employers can check and a CV entry to go with it.
           </p>
         </div>
       </div>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FOLLOWUP_FAIL_CAP, capRating, cappedScore, obviouslyEmpty, ratingCeiling, skillLevelsFromTasks } from "../src/lib/followup.ts";
 import { countedAttempt, describeSignals, revisionGrowth } from "../src/lib/growth.ts";
-import { cleanMaterial, matchToPlan, stripRepeated, isFillTitle, isNoteRevision, repeatedShare, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, shortWeekPlan, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
+import { cleanMaterial, matchToPlan, stripRepeated, isFillTitle, isNoteRevision, repeatedShare, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, shortWeekPlan, cvEntryText, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
 import { rankCandidates } from "../src/lib/ranking.ts";
 import { safeNext } from "../src/lib/next-path.ts";
 import { filterHitMessage, findFilterHit } from "../src/lib/host-filter.ts";
@@ -275,4 +275,17 @@ test("candidates are ranked finished first, by score, then by how much they coul
 test("only a plain path on this site is accepted as the place to go after sign-in", () => {
   assert.equal(safeNext("/j/junior-analyst-1a2b"), "/j/junior-analyst-1a2b");
   for (const bad of ["//evil.example", "https://evil.example", "/j/x?y=1", "j/x", "", undefined]) assert.equal(safeNext(bad), undefined, String(bad));
+});
+
+test("the CV entry says the job was simulated and carries the proof link", () => {
+  const tidy = tidyFinalReview({ rating: "Strong", summary: "", strengths: [], growthAreas: [], skillLevels: [], reference: "", nextSteps: [], cvBullets: ["- Found the cause of a rise in refunds, scoring 88/100, by comparing channels", "2. short", "• Wrote a how-to note used by the support team, scoring 90/100, by testing each step"] });
+  assert.deepEqual(tidy.cvBullets, ["Found the cause of a rise in refunds, scoring 88/100, by comparing channels", "Wrote a how-to note used by the support team, scoring 90/100, by testing each step"]);
+  const text = cvEntryText({ role: { jobTitle: "Junior Data Analyst", companyName: "Kudipay" } as never, issuedAt: "2026-12-29T10:00:00Z", averageScore: 88, totalDays: 2, finalReview: tidy }, "https://example.test/proof/x");
+  const lines = text.split("\n");
+  assert.equal(lines[0], "Junior Data Analyst (simulated 2-day work sample), Kudipay");
+  assert.match(lines[1], /ProofShift job simulation, December 2026\. Average score 88\/100\./);
+  assert.equal(lines.at(-1), "Verified proof of work: https://example.test/proof/x");
+  assert.equal(lines.length, 5);
+  // Proofs from before the CV entry existed still tidy cleanly.
+  assert.deepEqual(tidyFinalReview({ rating: "Solid", summary: "", strengths: [], growthAreas: [], skillLevels: [], reference: "", nextSteps: [] }).cvBullets, []);
 });

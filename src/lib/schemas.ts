@@ -171,8 +171,32 @@ export const FinalReviewSchema = z.object({
   nextSteps: z
     .array(z.object({ step: z.string(), resource: z.string().describe("A free resource to learn it, named, such as a well-known free course or documentation site") }))
     .describe("2 to 4 next steps"),
+  cvBullets: z
+    .array(z.string())
+    .describe(
+      "3 or 4 bullet points the candidate can paste under this role on their CV, each in the form 'Accomplished X, as measured by Y, by doing Z'. Start with a past-tense verb, no 'I'. Use only work they really handed in this week and real figures from it or from its review (the task score out of 100, counts, amounts in the material). One sentence each, 18 to 32 words.",
+    ),
 });
-export type FinalReview = z.infer<typeof FinalReviewSchema>;
+/** Proofs issued before the CV entry existed have no cvBullets. */
+export type FinalReview = Omit<z.infer<typeof FinalReviewSchema>, "cvBullets"> & { cvBullets?: string[] };
+
+/** The lowest average score that earns a ready-to-copy CV entry. */
+export const CV_ENTRY_MIN_SCORE = 70;
+
+/**
+ * The CV entry as plain text, ready to paste. It always says the job was a
+ * simulation and carries the proof link, so it is honest wherever it ends up.
+ */
+export function cvEntryText(s: Pick<ProofSnapshot, "role" | "issuedAt" | "averageScore" | "totalDays" | "finalReview">, proofUrl: string) {
+  const when = new Date(s.issuedAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const days = s.totalDays ?? 5;
+  return [
+    `${s.role.jobTitle} (simulated ${days === 5 ? "first week" : `${days}-day work sample`}), ${s.role.companyName}`,
+    `ProofShift job simulation, ${when}. Average score ${s.averageScore}/100.`,
+    ...(s.finalReview.cvBullets ?? []).map((b) => `- ${b}`),
+    `Verified proof of work: ${proofUrl}`,
+  ].join("\n");
+}
 
 /*
  * The schemas above describe sizes and ranges to the model but do not enforce
@@ -422,6 +446,9 @@ export function tidyReview(r: Review): Review {
 export function tidyFinalReview(f: FinalReview): FinalReview {
   return {
     ...f,
+    cvBullets: upTo(f.cvBullets ?? [], 4)
+      .map((b) => b.replace(/^[\s\-*\u2022\d.)]+/, "").trim())
+      .filter((b) => b.length >= 20),
     strengths: upTo(f.strengths, 4),
     growthAreas: upTo(f.growthAreas, 3),
     skillLevels: upTo(f.skillLevels, 8).map((s) => ({ ...s, level: clamp(s.level, 1, 5) })),

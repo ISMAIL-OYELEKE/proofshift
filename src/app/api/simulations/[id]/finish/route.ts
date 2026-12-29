@@ -8,7 +8,7 @@ import { capRating, cappedScore, ratingCeiling, skillLevelsFromTasks } from "@/l
 import { countedAttempt } from "@/lib/growth";
 import { finalReviewInstructions } from "@/lib/server/prompts";
 import { newSlug, verificationCode } from "@/lib/server/proof";
-import { FinalReviewSchema, tidyFinalReview, type ProofSnapshot } from "@/lib/schemas";
+import { CV_ENTRY_MIN_SCORE, FinalReviewSchema, tidyFinalReview, type ProofSnapshot } from "@/lib/schemas";
 
 export const maxDuration = 60;
 
@@ -126,6 +126,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/simulations
     };
 
     const scores = tasks.map((t) => taskScore(t.id)).filter((n): n is number => typeof n === "number");
+    const averageScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+    // A CV entry is earned: only a week that averaged a pass gets one.
+    if (averageScore < CV_ENTRY_MIN_SCORE) finalReview.cvBullets = [];
     const snapshot: ProofSnapshot = {
       candidateName: parsed.data.candidateName,
       issuedAt: new Date().toISOString(),
@@ -140,7 +143,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/simulations
         managerName: sim.role.manager.name,
         managerTitle: sim.role.manager.title,
       },
-      averageScore: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0,
+      averageScore,
       totalDays,
       explained,
       days: days.map((d) => ({

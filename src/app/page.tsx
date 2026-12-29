@@ -30,7 +30,7 @@ const steps = [
   { title: "Paste a real job ad", body: "Any role you want: data analyst, customer success, junior developer, marketing trainee. No ad? Type the role and we write one." },
   { title: "Work your first week", body: "A manager gives you real tasks for five days, with the data to do them. Type your answer or hand in files from the real tool: Excel, PDF, Word, screenshots, code." },
   { title: "Get honest reviews", body: "Every hand-in is scored against a rubric, with what worked and what to fix. Revise once and show how you take feedback." },
-  { title: "Share the proof", body: "One public page with your actual work, scores per skill and a manager-style reference. Put the link on your CV." },
+  { title: "Share the proof", body: "One public page with your actual work, scores per skill and a manager-style reference. Pass, and you also get a ready-to-copy CV entry, clearly labelled as a simulated job." },
 ];
 
 const proofPoints = [
@@ -59,7 +59,7 @@ export default async function Home() {
               before you get it.
             </h1>
             <p className="mt-6 max-w-md text-base leading-7 text-slate-600 sm:text-lg">
-              ProofShift turns any job ad into a realistic first week at that company. Do the work, get honest reviews, and leave with proof an employer can check.
+              ProofShift turns any job ad into a realistic first week at that company. Do the work, get honest reviews, and leave with proof an employer can check and an entry for your CV.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <ButtonLink href={start} className="!px-5 !py-3 text-base">
@@ -136,7 +136,7 @@ export default async function Home() {
             <Reveal>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/55">The proof page</p>
               <h2 className="font-display mt-4 text-3xl font-bold leading-[1.08] sm:text-5xl">Proof an employer can open and check.</h2>
-              <p className="mt-4 max-w-lg leading-7 text-white/70">One link shows what you actually handed in, how it scored, and how you answered when asked about it. Nothing to take on trust.</p>
+              <p className="mt-4 max-w-lg leading-7 text-white/70">One link shows what you actually handed in, how it scored, and how you answered when asked about it. Nothing to take on trust. Average 70 or more and the page also gives you a CV entry to copy, labelled as a simulated job, with the link beside it.</p>
               <dl className="mt-8 border-t border-white/15 text-sm">
                 {proofPoints.map(([t, d]) => (
                   <div key={t} className="grid gap-1 border-b border-white/15 py-3.5 sm:grid-cols-[1fr_1.2fr] sm:gap-6">

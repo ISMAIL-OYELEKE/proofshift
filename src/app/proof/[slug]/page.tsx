@@ -13,6 +13,8 @@ import { codeMatches, formatCode } from "@/lib/server/proof";
 import type { ProofSnapshot } from "@/lib/schemas";
 import { FOLLOWUP_LATE_SECONDS, FOLLOWUP_SECONDS } from "@/lib/followup";
 import { PublishToggle } from "@/components/publish-toggle";
+import { CvEntry } from "@/components/cv-entry";
+import { CV_ENTRY_MIN_SCORE, cvEntryText } from "@/lib/schemas";
 
 async function load(slug: string) {
   const proof = await getProofBySlug(slug);
@@ -143,6 +145,13 @@ export default async function ProofPage({ params }: PageProps<"/proof/[slug]">) 
           <span className="text-white/50">{intact ? "· Issued by ProofShift and unchanged since." : "· This record no longer matches what ProofShift issued."}</span>
         </div>
       </section>
+
+      {isOwner && (fr.cvBullets?.length ?? 0) > 0 && <CvEntry text={cvEntryText(s, "{proof}")} path={`/proof/${proof.slug}`} />}
+      {isOwner && fr.cvBullets && fr.cvBullets.length === 0 && s.averageScore < CV_ENTRY_MIN_SCORE && (
+        <p className="mt-4 rounded-3xl bg-white px-5 py-3 text-sm text-slate-600 ring-1 ring-slate-200">
+          An average of {CV_ENTRY_MIN_SCORE} or more earns a ready-to-copy CV entry for this job. This one averaged {s.averageScore}. Start another week and use the feedback: only you see this note.
+        </p>
+      )}
 
       <Reveal className="mt-4">
       <Card>

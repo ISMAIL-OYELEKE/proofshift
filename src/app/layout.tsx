@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
   title: { default: "ProofShift: work the job before you get it", template: "%s · ProofShift" },
   description:
-    "Paste a real job ad, work an AI-simulated first week with a manager, tasks and reviews, and earn a verifiable proof-of-work page for employers.",
+    "Paste a real job ad, work an AI-simulated first week with a manager, tasks and reviews, earn a verifiable proof-of-work page for employers and a ready-to-copy CV entry.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

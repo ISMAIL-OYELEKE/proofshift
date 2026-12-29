@@ -127,6 +127,7 @@ After each review you asked one surprise follow-up question about their own subm
 - The listed skill levels already count follow-ups: a task with a FAILED follow-up counts at most 2 for its skills, a WEAK one at most 3.
 - If a third or more of the follow-ups were not explained, the rating is Developing, whatever the task scores. Fewer than that does not by itself make the rating Developing.
 Refer to the candidate by their first name or as "they". Never use he, she, his or her: you do not know their pronouns.
+cvBullets are for the candidate's own CV. Write them from the tasks they scored best on, in the form "Accomplished X, as measured by Y, by doing Z", for example "Found the cause of a 4x rise in web refunds, scoring 88/100 in manager review, by comparing 14 days of refund data across channels". Every figure must come from the evidence below. Never invent a business result (revenue, percentages, customers) that the material does not contain, and never claim real employment: this was a simulation.
 The summary is your internal assessment with evidence. The reference is a separate paragraph for employers: do not repeat the summary's sentences in it.
 
 ${roleContext(role, seniority)}`;
