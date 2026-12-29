@@ -262,7 +262,10 @@ export function tidyWeekPlan(plan: WeekPlan, roleSkills: string[] = []): WeekPla
     }
     // Every activity is used up and the day would be empty: keep the repeat rather than lose the day.
     if (kept.length === 0) kept.push({ ...tasks[0], skills: upTo(tasks[0].skills, 3) });
-    return { day: i + 1, tasks: kept };
+    // The introduction opens its day and the summary closes it, wherever the plan put them.
+    const rank = (k: string) => (kindKey(k) === "introduce" ? 0 : kindKey(k) === "summarise" ? 2 : 1);
+    const ordered = kept.map((t, n) => ({ t, n })).sort((a, b) => rank(a.t.kind) - rank(b.t.kind) || a.n - b.n).map((x) => x.t);
+    return { day: i + 1, tasks: ordered };
   });
 }
 
@@ -326,14 +329,28 @@ export function thinMaterial(data: string, scenario = "", kind?: string, earlier
  * sentence is kept.
  */
 export function stripRepeated(scenario: string, data: string) {
-  if (repeatedShare(data, scenario) <= 0.6 && repeatedShare(scenario, data) <= 0.4) return scenario.trim();
-  const pieces = scenario.split(/\n+|(?<=[.!?:])\s+(?=[A-Z'"\-\d])/).map((p) => p.trim()).filter(Boolean);
-  const kept = pieces.filter((p) => {
-    const n = words(p).length;
-    return n < RUN ? !words(data).join(" ").includes(words(p).join(" ")) || n < 2 : repeatedShare(p, data) < 0.6;
-  });
+  if (words(data).length < RUN) return scenario.trim();
+  const pieces = scenario.split(/\n+|(?<=[.!?])\s+(?=[A-Z'"\-\d])/).map((p) => p.trim()).filter(Boolean);
+  // Only pieces long enough to be a real repeat are judged; short lead-ins stay.
+  const kept = pieces.filter((p) => words(p).length < 6 || repeatedShare(p, data) < 0.5);
   const text = kept.join(" ").trim();
   return text.length >= 40 ? text : (pieces[0] ?? scenario).trim();
+}
+
+/**
+ * Puts the written tasks in the planned order. The model sometimes writes the
+ * day's tasks in another order than the plan lists them; matching by title
+ * first keeps a planned title on the task it was written for.
+ */
+export function matchToPlan<T extends { title: string }>(written: T[], plannedTitles: string[]): T[] {
+  const key = (t: string) => words(t).join(" ");
+  const left = [...written];
+  const take = (i: number) => left.splice(i, 1)[0];
+  const exact = plannedTitles.map((title) => {
+    const i = left.findIndex((t) => key(t.title) === key(title));
+    return i === -1 ? null : take(i);
+  });
+  return exact.map((t) => t ?? (left.length ? take(0) : null)).filter((t): t is T => t !== null);
 }
 
 /** One task's material, written again on its own when the first attempt was thin. */

@@ -3,7 +3,7 @@ import { TEST_MODE, aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
 import { getBundle, insertDay, pendingFollowUps } from "@/lib/server/data";
 import { DAY_FOCUS, dayPlanInstructions, materialInstructions, materialNeeds } from "@/lib/server/prompts";
-import { ACTIVITY_MEANING, DayPlanSchema, MaterialSchema, cleanMaterial, isFillTitle, stripRepeated, thinMaterial, tidyDayPlan, type DayPlan } from "@/lib/schemas";
+import { ACTIVITY_MEANING, DayPlanSchema, MaterialSchema, cleanMaterial, isFillTitle, matchToPlan, stripRepeated, thinMaterial, tidyDayPlan, type DayPlan } from "@/lib/schemas";
 import { dropRepeats, splitScenario } from "@/lib/task-data";
 
 export const maxDuration = 60;
@@ -63,7 +63,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/simulation
   // day by day.
   const planned = sim.role.weekPlan?.find((d) => d.day === next)?.tasks ?? null;
   const ask = planned
-    ? `Write Day ${next} of 5.\nToday's purpose: ${DAY_FOCUS[next]}\n\nToday's tasks are already decided. Write exactly these ${planned.length} tasks, in this order, with these skills, and no others. Keep each title, except one marked "(you choose the title)", which you name after the concrete work you write:\n${planned.map((t, i) => `${i + 1}. ${isFillTitle(t.title) ? `${t.title} (you choose the title)` : t.title} [${t.skills.join(", ")}]: ${t.brief} Activity: ${t.kind}${t.kind in ACTIVITY_MEANING ? ` (${ACTIVITY_MEANING[t.kind as keyof typeof ACTIVITY_MEANING]})` : ""}.${materialNeeds(t.kind) ? ` Its data must hold: ${materialNeeds(t.kind)}.` : ""}`).join("\n")}`
+    ? `Write Day ${next} of 5.\nToday's purpose: ${DAY_FOCUS[next]}\n\nToday's tasks are already decided. Write exactly these ${planned.length} tasks, in this order, with these skills, and no others. Each task's title, scenario, data, deliverable and rubric must all describe the same piece of work. Keep each title, except one marked "(you choose the title)", which you name after the concrete work you write:\n${planned.map((t, i) => `${i + 1}. ${isFillTitle(t.title) ? `${t.title} (you choose the title)` : t.title} [${t.skills.join(", ")}]: ${t.brief} Activity: ${t.kind}${t.kind in ACTIVITY_MEANING ? ` (${ACTIVITY_MEANING[t.kind as keyof typeof ACTIVITY_MEANING]})` : ""}.${materialNeeds(t.kind) ? ` Its data must hold: ${materialNeeds(t.kind)}.` : ""}`).join("\n")}`
     : `Plan Day ${next} of 5.\nToday's purpose: ${DAY_FOCUS[next]}\n${next === 1 ? "Give 2 tasks." : "Give 2 or 3 tasks."}\n\nKinds of work already done this week, which today's tasks must not repeat: ${tasks.map((t) => t.title).join("; ") || "none yet"}.\n\nFavour skills that have had less practice so far.`;
   const prompt = `${ask}\n\nEarlier this week:\n${history || "Nothing yet: this is the first morning."}\n\n${MATERIAL_CHECK}`;
   const generate = async () => {
@@ -77,7 +77,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/simulation
     const tidy = tidyDayPlan(output);
     if (!planned) return { ...tidy, tasks: dropRepeats(tidy.tasks, tasks.map((t) => t.title)) };
     // The plan has the last word on which tasks exist and what they are called.
-    return { ...tidy, tasks: tidy.tasks.slice(0, planned.length).map((t, i) => ({ ...t, title: isFillTitle(planned[i].title) && !isFillTitle(t.title) && t.title.trim() ? t.title : planned[i].title, skills: planned[i].skills.length ? planned[i].skills : t.skills })) };
+    return { ...tidy, tasks: matchToPlan(tidy.tasks, planned.map((p) => p.title)).map((t, i) => ({ ...t, title: isFillTitle(planned[i].title) && !isFillTitle(t.title) && t.title.trim() ? t.title : planned[i].title, skills: planned[i].skills.length ? planned[i].skills : t.skills })) };
   };
   const usedMaterial = tasks.map((t) => splitScenario(t.scenario).data).filter(Boolean);
   const isThin = (plan: DayPlan, i: number) => {

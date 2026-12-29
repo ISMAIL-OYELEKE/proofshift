@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FOLLOWUP_FAIL_CAP, capRating, cappedScore, obviouslyEmpty, ratingCeiling, skillLevelsFromTasks } from "../src/lib/followup.ts";
 import { countedAttempt, describeSignals, revisionGrowth } from "../src/lib/growth.ts";
-import { cleanMaterial, stripRepeated, isFillTitle, isNoteRevision, repeatedShare, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
+import { cleanMaterial, matchToPlan, stripRepeated, isFillTitle, isNoteRevision, repeatedShare, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
 import { filterHitMessage, findFilterHit } from "../src/lib/host-filter.ts";
 import { classifyFile, isGradable } from "../src/lib/files.ts";
 import { dropRepeats, looksLikeCsv, joinScenario, repeatsEarlier, splitScenario } from "../src/lib/task-data.ts";
@@ -218,4 +218,30 @@ test("a brief printed twice is cut from the task text, not the material", () => 
   assert.ok(repeatedShare(data, out) < 0.2);
   const plain = "Reply to the customer below. Keep it short and give a clear next step.";
   assert.equal(stripRepeated(plain, "Hi, my order SR-20931 was marked delivered at 12:40 but nothing arrived. Bola"), plain);
+});
+
+test("written tasks keep their own titles when the model changes the order", () => {
+  const written = [{ title: "Create WhatsApp message", n: 1 }, { title: "Summarise week's work", n: 2 }];
+  assert.deepEqual(matchToPlan(written, ["Summarise week's work", "Explain a change"]).map((t) => t.n), [2, 1]);
+  assert.deepEqual(matchToPlan(written, ["Plan the launch", "Review the draft"]).map((t) => t.n), [1, 2]);
+  assert.equal(matchToPlan(written, ["Only one"]).length, 1);
+});
+
+test("the summary closes its day and partial repeats are cut from the task text", () => {
+  const t = (title: string, kind: WeekPlan[number]["tasks"][number]["kind"]) => ({ title, kind, brief: "", skills: ["SQL"] });
+  const plan = tidyWeekPlan([
+    { day: 1, tasks: [t("First reply", "communicate"), t("Intro", "introduce")] },
+    { day: 2, tasks: [t("Build", "build"), t("Fix", "fix")] },
+    { day: 3, tasks: [t("Review", "review"), t("Plan", "plan")] },
+    { day: 4, tasks: [t("Design", "design"), t("Test", "test")] },
+    { day: 5, tasks: [t("Summary", "summarise"), t("Another build", "build")] },
+  ])!;
+  assert.equal(plan[0].tasks[0].kind, "introduce");
+  assert.equal(plan[4].tasks.at(-1)?.kind, "summarise");
+  const data = "Special Offer: Buy one 'Golden Crunch' and get another at 50% off.\nOffer valid until 31 December 2026.\nHealth benefits: Made from whole grains and nuts.\nTone: Friendly and engaging.";
+  const scenario = "Write a message for WhatsApp informing customers about a special offer. Use the following rough notes and details: Special Offer: Buy one 'Golden Crunch' and get another at 50% off. Offer valid until 31 December 2026. Mention the health benefits and keep it friendly.";
+  const out = stripRepeated(scenario, data);
+  assert.equal(out.includes("50% off"), false);
+  assert.ok(out.includes("Write a message for WhatsApp"));
+  assert.ok(out.includes("Mention the health benefits"));
 });
