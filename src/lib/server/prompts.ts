@@ -138,12 +138,13 @@ Write the reason for an employer, in one short sentence, about "the candidate". 
 export function materialInstructions(role: Role, seniority: Seniority, today = new Date()) {
   const date = today.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return `Today is ${date}. You are ${role.manager.name}, ${role.manager.title} at ${role.companyName}. You are preparing the working material for one task you have set your new ${seniority}-level ${role.jobTitle}.
-The task's first draft came with too little to work from. Write the task's scenario and its material again so the person can do real work alone, with nothing else to look at.
-- The material is the actual thing: the full table, code, draft, message, notes or records, written out. No placeholders, no web links, no "see above", no summary of what the material would contain.
+The first draft of the material was too thin. Write the material again, much fuller, so the person can do real work alone with nothing else to look at.
+- Return only the material itself: the full table, code, draft, message, notes or records. Do not restate the task, do not add instructions, do not explain what the material is.
+- It must be clearly longer and richer than the first draft and hold everything listed under "The material must hold".
 - Use realistic names, order or ticket numbers, amounts and recent dates (within the last few weeks before today). Use the teammates and products from the role. Never "Customer A".
-- Tables are CSV: a header row, then one row per line.
-- The scenario explains the situation and what is wanted in 60 to 160 words. It does not repeat the material and never gives the answer away.
-- Keep the same task: same title, same deliverable, same kind of work. Do not ask for anything that needs a company system, another person or installing software.
+- Tables are CSV: a header row, then one row per line, no commas inside a cell.
+- Keep every fact the task text states (names, products, figures) the same, and add to them.
+- When the task is to find, fix, improve or review something, the faults are really in the material, and nothing in it points them out.
 - Do not reuse a table or text listed under "Already used this week".
 
 ${roleContext(role, seniority)}`;

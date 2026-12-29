@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FOLLOWUP_FAIL_CAP, capRating, cappedScore, obviouslyEmpty, ratingCeiling, skillLevelsFromTasks } from "../src/lib/followup.ts";
 import { countedAttempt, describeSignals, revisionGrowth } from "../src/lib/growth.ts";
-import { cleanMaterial, isFillTitle, isNoteRevision, repeatedShare, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
+import { cleanMaterial, stripRepeated, isFillTitle, isNoteRevision, repeatedShare, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
 import { filterHitMessage, findFilterHit } from "../src/lib/host-filter.ts";
 import { classifyFile, isGradable } from "../src/lib/files.ts";
 import { dropRepeats, looksLikeCsv, joinScenario, repeatsEarlier, splitScenario } from "../src/lib/task-data.ts";
@@ -207,4 +207,15 @@ test("material must be big enough for its kind of work and not reused", () => {
   assert.equal(thinMaterial(table, "", "analyse", [table]), true);
   assert.equal(thinMaterial("", "", "summarise"), false);
   assert.equal(thinMaterial("", "", "plan"), true);
+});
+
+test("a brief printed twice is cut from the task text, not the material", () => {
+  const data = "- Target audience: Health-conscious individuals, families, and snack lovers.\n- Objective: Promote a new snack called 'Golden Crunch', a crunchy, nutritious snack made from whole grains and nuts.\n- Constraints: The post should be no longer than 150 words.";
+  const scenario = `Boluwatife needs an Instagram post for our new snack by this afternoon. Here is the brief for the Instagram post:\n\n${data}`;
+  const out = stripRepeated(scenario, data);
+  assert.ok(out.startsWith("Boluwatife needs an Instagram post"));
+  assert.equal(out.includes("Health-conscious"), false);
+  assert.ok(repeatedShare(data, out) < 0.2);
+  const plain = "Reply to the customer below. Keep it short and give a clear next step.";
+  assert.equal(stripRepeated(plain, "Hi, my order SR-20931 was marked delivered at 12:40 but nothing arrived. Bola"), plain);
 });

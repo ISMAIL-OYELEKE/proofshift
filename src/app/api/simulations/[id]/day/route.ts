@@ -3,7 +3,7 @@ import { TEST_MODE, aiErrorResponse, model } from "@/lib/server/ai";
 import { userOr401 } from "@/lib/server/auth";
 import { getBundle, insertDay, pendingFollowUps } from "@/lib/server/data";
 import { DAY_FOCUS, dayPlanInstructions, materialInstructions, materialNeeds } from "@/lib/server/prompts";
-import { ACTIVITY_MEANING, DayPlanSchema, MaterialSchema, cleanMaterial, isFillTitle, thinMaterial, tidyDayPlan, type DayPlan } from "@/lib/schemas";
+import { ACTIVITY_MEANING, DayPlanSchema, MaterialSchema, cleanMaterial, isFillTitle, stripRepeated, thinMaterial, tidyDayPlan, type DayPlan } from "@/lib/schemas";
 import { dropRepeats, splitScenario } from "@/lib/task-data";
 
 export const maxDuration = 60;
@@ -84,22 +84,22 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/simulation
     const others = plan.tasks.filter((_, j) => j < i).map((t) => t.data);
     return thinMaterial(plan.tasks[i].data, plan.tasks[i].scenario, planned?.[i]?.kind, [...usedMaterial, ...others]);
   };
-  /** Writes one task's scenario and material again, on its own. Null when it fails or is no better. */
+  /** Writes one task's material again, on its own. Null when the result is no fuller than the first. */
   const rewrite = async (plan: DayPlan, i: number, budgetMs: number) => {
     const task = plan.tasks[i];
     const kind = planned?.[i]?.kind;
+    const first = task.data.trim();
     const { output } = await generateText({
       model,
       instructions: materialInstructions(sim.role, sim.seniority),
       prompt: `TASK: ${task.title} (Day ${next} of 5)${kind ? `\nKind of work: ${kind}${kind in ACTIVITY_MEANING ? `, ${ACTIVITY_MEANING[kind as keyof typeof ACTIVITY_MEANING]}` : ""}` : ""}
-What to hand in: ${task.deliverable}
+Task text the person reads: ${task.scenario}
+What they hand in: ${task.deliverable}
 A strong answer: ${task.rubric.join("; ")}
-${kind && materialNeeds(kind) ? `The material must hold: ${materialNeeds(kind)}.\n` : ""}
-First draft of the scenario:
-${task.scenario}
+The material must hold: ${(kind && materialNeeds(kind)) || "everything the task text refers to, written out in full, with names, dates and figures"}.
 
-First draft of the material, which was too thin:
-${task.data.trim() || "(none)"}
+First draft of the material, which was too thin (${first.length} characters):
+${first || "(none)"}
 
 Already used this week (do not reuse):
 ${usedMaterial.map((d) => d.slice(0, 400)).join("\n---\n") || "nothing yet"}`,
@@ -108,9 +108,9 @@ ${usedMaterial.map((d) => d.slice(0, 400)).join("\n---\n") || "nothing yet"}`,
       abortSignal: AbortSignal.timeout(budgetMs),
     });
     const data = cleanMaterial(output.data);
-    const scenario = output.scenario.trim().length >= 80 ? output.scenario.trim() : task.scenario;
-    const better = !thinMaterial(data, scenario, kind, usedMaterial) || data.length > task.data.trim().length * 1.5;
-    return better ? { ...task, scenario, data } : null;
+    const better = data.length >= Math.max(first.length * 1.3, 120) && !usedMaterial.includes(data);
+    console.log(`material rewrite: day ${next} "${task.title}" (${kind ?? "no kind"}) ${first.length} -> ${data.length} characters, ${better ? "kept" : "dropped"}`);
+    return better ? { ...task, scenario: stripRepeated(task.scenario, data), data } : null;
   };
 
   try {
@@ -118,6 +118,7 @@ ${usedMaterial.map((d) => d.slice(0, 400)).join("\n---\n") || "nothing yet"}`,
     const plan = await generate();
     const thinOnes = plan.tasks.map((_, i) => i).filter((i) => isThin(plan, i));
     const budget = DEADLINE_MS - (Date.now() - started);
+    console.log(`day ${next}: ${plan.tasks.length} tasks (${planned ? "planned" : "no plan"}), thin: ${thinOnes.map((i) => plan.tasks[i].title).join("; ") || "none"}, ${Math.round((Date.now() - started) / 1000)}s so far`);
     if (thinOnes.length > 0 && budget >= MIN_REWRITE_MS && !TEST_MODE) {
       const results = await Promise.allSettled(thinOnes.map((i) => rewrite(plan, i, budget)));
       results.forEach((r, n) => {

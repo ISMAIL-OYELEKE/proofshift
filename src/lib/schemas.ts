@@ -318,10 +318,27 @@ export function thinMaterial(data: string, scenario = "", kind?: string, earlier
   );
 }
 
-/** One task's scenario and material, written again on their own when the first attempt was thin. */
+/**
+ * Takes out of the task text whatever the material already says, so the brief
+ * is not printed twice: once in the scenario and again under "Data and
+ * materials". Lines and sentences that are mostly in the material go; the
+ * rest of the scenario stays. If nothing would be left, the scenario's first
+ * sentence is kept.
+ */
+export function stripRepeated(scenario: string, data: string) {
+  if (repeatedShare(data, scenario) <= 0.6 && repeatedShare(scenario, data) <= 0.4) return scenario.trim();
+  const pieces = scenario.split(/\n+|(?<=[.!?:])\s+(?=[A-Z'"\-\d])/).map((p) => p.trim()).filter(Boolean);
+  const kept = pieces.filter((p) => {
+    const n = words(p).length;
+    return n < RUN ? !words(data).join(" ").includes(words(p).join(" ")) || n < 2 : repeatedShare(p, data) < 0.6;
+  });
+  const text = kept.join(" ").trim();
+  return text.length >= 40 ? text : (pieces[0] ?? scenario).trim();
+}
+
+/** One task's material, written again on its own when the first attempt was thin. */
 export const MaterialSchema = z.object({
-  scenario: z.string().describe("The situation, 60 to 160 words. It never contains the answer."),
-  data: z.string().describe("The complete material the person works from, written out in full"),
+  data: z.string().describe("The complete material the person works from, written out in full. Only the material: no instructions, no restating of the task."),
 });
 
 /**
@@ -341,6 +358,7 @@ export function tidyDayPlan(p: DayPlan): DayPlan {
     ...p,
     tasks: upTo(p.tasks, 3).map((t) => ({
       ...t,
+      scenario: stripRepeated(t.scenario, cleanMaterial(t.data)),
       data: cleanMaterial(t.data),
       skills: upTo(t.skills, 3),
       rubric: upTo(t.rubric, 4),
