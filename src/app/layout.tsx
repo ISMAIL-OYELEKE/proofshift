@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AuthLanding } from "@/components/auth-landing";
 import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             Test mode: AI answers are samples, not real reviews.
           </div>
         )}
+        <AuthLanding />
         {children}
       </body>
     </html>
