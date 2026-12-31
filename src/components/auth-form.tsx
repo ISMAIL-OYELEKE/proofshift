@@ -11,7 +11,7 @@ const messages: Record<string, string> = {
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:
     "An account with this email already exists. Sign in instead.",
   PASSWORD_TOO_SHORT: "Use at least 8 characters for your password.",
-  EMAIL_NOT_VERIFIED: "Your email is not verified yet. We have just sent you a new link: open it, then sign in here. Check your spam folder if you do not see it.",
+  EMAIL_NOT_VERIFIED: "Your email is not verified yet. We have just sent you a new link: open it, then come back and sign in here. Check your spam folder if you do not see it.",
 };
 
 type Kind = "candidate" | "employer";
@@ -30,12 +30,33 @@ export function AuthForm({ mode, next, startAs = "candidate", verified = false }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(verified ? "Your email is verified. Sign in to continue." : null);
+  // Set when a sign-in was refused because the email is not verified yet: offers to send the link again.
+  const [unverified, setUnverified] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+  // The link in a verification email comes back to the sign-in page, and from there to where they were going.
+  const verifiedURL = () => `${window.location.origin}/login?verified=1${next ? `&next=${encodeURIComponent(next)}` : ""}`;
+
+  async function resend() {
+    if (!unverified) return;
+    setResending(true);
+    setError(null);
+    const result = await backend().auth.resendVerificationEmail({ email: unverified, callbackURL: verifiedURL() });
+    setResending(false);
+    if (result.error) {
+      const status = (result.error as { status?: number }).status;
+      setError(status === 0 ? "We can't reach the server. Check your connection and try again." : "We can send one link a minute. Please wait a minute, then try again, or use the link we already sent.");
+      return;
+    }
+    setUnverified(null);
+    setInfo(`We sent a new link to ${unverified}. Use the newest email, then sign in here.`);
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     setInfo(null);
+    setUnverified(null);
     const form = new FormData(e.currentTarget);
     const email = String(form.get("email")).trim();
     const password = String(form.get("password"));
@@ -49,8 +70,7 @@ export function AuthForm({ mode, next, startAs = "candidate", verified = false }
             email,
             password,
             name: String(form.get("name")).trim(),
-            // The link in the verification email comes back to the sign-in page, and from there to where they were going.
-            callbackURL: `${window.location.origin}/login?verified=1${next ? `&next=${encodeURIComponent(next)}` : ""}`,
+            callbackURL: verifiedURL(),
           })
         : await auth.signIn.email({ email, password });
 
@@ -62,8 +82,11 @@ export function AuthForm({ mode, next, startAs = "candidate", verified = false }
         setError(
           "We can't reach the server. Check your connection and try again.",
         );
-      else
-        setError(messages[code] ?? (mode === "login" && (result.error as { status?: number }).status === 403 ? messages.EMAIL_NOT_VERIFIED : "Something went wrong. Please try again."));
+      else {
+        const notVerified = code === "EMAIL_NOT_VERIFIED" || (mode === "login" && !messages[code] && (result.error as { status?: number }).status === 403);
+        if (notVerified) setUnverified(email);
+        setError(notVerified ? messages.EMAIL_NOT_VERIFIED : (messages[code] ?? "Something went wrong. Please try again."));
+      }
       return;
     }
     if (mode === "signup" && !result.data?.session) {
@@ -128,7 +151,19 @@ export function AuthForm({ mode, next, startAs = "candidate", verified = false }
           </span>
           <input name="password" type="password" required minLength={8} autoComplete={mode === "signup" ? "new-password" : "current-password"} className="field mt-1.5" />
         </label>
-        {error && <p className="pop rounded-lg bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
+        {error && (
+          <p className="pop rounded-lg bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+            {error}
+            {unverified && (
+              <>
+                {" "}
+                <button type="button" onClick={resend} disabled={resending} className="font-semibold underline underline-offset-4 disabled:opacity-60">
+                  {resending ? "Sending…" : "Send the link again"}
+                </button>
+              </>
+            )}
+          </p>
+        )}
         {info && <p className="pop rounded-lg bg-brand-50 px-4 py-2.5 text-sm text-brand-700">{info}</p>}
         <Button type="submit" disabled={busy} className="w-full !py-3 text-base">
           {busy ? <Spinner /> : null}
