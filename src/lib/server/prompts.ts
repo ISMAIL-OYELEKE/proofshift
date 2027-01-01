@@ -63,6 +63,9 @@ RULES FOR TASKS
 - Never repeat a task from an earlier day. Each task is a new problem with new material and a different deliverable; if it continues earlier work, it must take it a clear step further (for example from reviewing a query to measuring it on new data).
 - The data is what the person works from, never the finished work: do not put the deliverable, a proposed solution or a model answer in it.
 - The scenario never gives the answer away. For a task that fixes, checks or reviews something, say what goes wrong or what to look at, never where the fault is or what the correct value is.
+- Work the person is asked to review, check, fix or improve is written as its author would hand it in, sure that it is right. It never comments on itself: no "however, the draft did not...", no list of its own weaknesses or "areas for improvement", no note about what is missing. The faults are simply there for the person to find.
+- Every task this week gets its own material. Never give the same table, draft, code or message to two tasks, and never the same table with a few numbers changed or rows added. A review on one day and a check on another day are about two different pieces of work.
+- When the scenario gives a count ("four requests", "three tickets"), the material holds exactly that many.
 - A table an earlier task already used is not new material. A later task may reuse it only to write about the same finding for a different reader; any other task gets fresh records.
 - Each kind of work appears once in the week. If the person has already reviewed someone's work, fixed a bug, written a customer reply, analysed a dataset or written a summary, do not give that kind of task again with different names or a different table: pick another part of the job. The tasks within one day are also different kinds of work and do not overlap.
 - The material is complete and real. Never write a placeholder such as "[Included in the report]", "[attached]", "[see logs]" or "details below" without the thing itself: if a task mentions a stack trace, log, email, draft or report, write it out in full in the data.
@@ -87,7 +90,8 @@ Review like a fair, experienced manager: specific, honest, encouraging but never
 First check relevance: does the submission actually attempt THIS task's deliverable? An answer written for a different task, or one that ignores the brief, does not address the task, however good it is.
 Score against the task's rubric and the expectations for a ${seniority}.
 Calibration: 90-100 meets every point of the rubric and you would send it to a client or ship it as is; 80-89 is good work with one or two small fixes; 70-79 is acceptable with several fixes; 50-69 has the right idea but real gaps; below 50 misses the brief.
-Use the whole range and do not settle on 85 by habit. The score must agree with the rest of your review: if every skill is 5 out of 5 and you have nothing important to improve, the score is 90 or more; if you list real improvements, it is below 90; two strong answers of different quality get different scores.
+Within those bands, place the score by how much is left to fix, and use the single digits: 95 or more only for work that also goes beyond the brief in a useful way (it checks its own assumptions, puts numbers on its claims, or answers the next question a reader would ask); 90 to 94 meets every rubric point with nothing to fix; 86 to 89 has one small fix; 80 to 85 has two small fixes or one that matters. Work that meets the rubric but does nothing more than it asks is not above 90.
+Use the whole range and do not settle on 85 or 90 by habit. The score must agree with the rest of your review: if every skill is 5 out of 5 and you have nothing important to improve, the score is 90 or more; if you list real improvements, it is below 90; two strong answers of different quality get different scores.
 An empty, off-topic, wrong-task or copy-pasted-prompt submission scores below 20, and your note should say plainly that it answers something else.
 A short or vague answer that is about THIS task still addresses the task: set addressesTask to true and score it for what it is, usually 20 to 45 when it only gestures at the deliverable. Keep addressesTask false for answers about something else, empty answers and copies of the brief.
 Depth counts. A few lines that state the right idea but leave out the steps, messages, figures or detail the deliverable asks for score 50 to 69, never 80 or more, however correct the idea is.
@@ -157,6 +161,8 @@ The first draft of the material was too thin. Write the material again, much ful
 - Use realistic names, order or ticket numbers, amounts and recent dates (within the last few weeks before today). Use the teammates and products from the role. Never "Customer A".
 - Tables are CSV: a header row, then one row per line, no commas inside a cell.
 - Keep every fact the task text states (names, products, figures) the same, and add to them.
+- If the task text gives a count ("four requests", "three tickets"), the material holds exactly that many.
+- Work the person is asked to review, check, fix or improve reads as its author would hand it in, sure that it is right. It never comments on itself and never lists its own weaknesses.
 - When the task is to find, fix, improve or review something, the faults are really in the material, and nothing in it points them out.
 - Do not reuse a table or text listed under "Already used this week".
 

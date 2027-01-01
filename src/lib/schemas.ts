@@ -345,6 +345,21 @@ const dataRows = (data: string) => Math.max(0, data.trim().split("\n").filter((l
 const sameText = (a: string, b: string) => words(a).join(" ") === words(b).join(" ");
 
 /**
+ * True when most of this material was already shown in an earlier task: the
+ * same table with a few numbers changed, or the same draft again.
+ */
+export const reusedMaterial = (data: string, earlier: string[]) => earlier.some((e) => e.trim() && (sameText(e, data) || repeatedShare(data, e) > 0.5));
+
+// Work on these needs records or a piece nobody has seen yet; other tasks may build on earlier material.
+const FRESH_KINDS = new Set(["analyse", "review", "test", "fix", "improve", "prioritise"]);
+const SELF_CRITIQUE = /\b(?:the|this) (?:draft|analysis|study|write-up|summary) (?:did not|didn't|lacks|lacked|failed to|does not (?:provide|address|discuss|mention|account for|consider))\b|\bareas? for improvement\b|\bthe (?:test|study|analysis) did not (?:account for|consider|address)\b/i;
+/**
+ * True when work the person is asked to check points out its own faults
+ * ("however, the draft did not provide a p-value"), which hands them the answer.
+ */
+export const givesAnswerAway = (data: string, kind?: string) => (kind === "review" || kind === "test") && SELF_CRITIQUE.test(data);
+
+/**
  * True when a task has no real material to work from: empty or a placeholder,
  * only the task text again, the same material an earlier task already used, or
  * less than its activity needs (a two-sentence "report" to review, a table of
@@ -361,7 +376,8 @@ export function thinMaterial(data: string, scenario = "", kind?: string, earlier
     /^(no|none|n\/a|not)\b[^\n]{0,80}$/i.test(d) ||
     /\[(included|attached|see|refer)[^\]]*\]/i.test(d) ||
     repeatedShare(d, scenario) > 0.6 ||
-    (need != null && kind !== "communicate" && earlier.some((e) => e.trim() && sameText(e, d)))
+    givesAnswerAway(d, kind) ||
+    (need != null && kind !== "communicate" && (FRESH_KINDS.has(kind ?? "") ? reusedMaterial(d, earlier) : earlier.some((e) => e.trim() && sameText(e, d))))
   );
 }
 
@@ -376,7 +392,9 @@ export function stripRepeated(scenario: string, data: string) {
   if (words(data).length < RUN) return scenario.trim();
   const pieces = scenario.split(/\n+|(?<=[.!?])\s+(?=[A-Z'"\-\d])/).map((p) => p.trim()).filter(Boolean);
   // Only pieces long enough to be a real repeat are judged; short lead-ins stay.
-  const kept = pieces.filter((p) => words(p).length < 6 || repeatedShare(p, data) < 0.5);
+  // A list whose items went leaves its numbers behind ("1. 2. 3."): those go too.
+  const marker = (p: string) => /^(?:\(?\d{1,2}[.)]|[-•*])$/.test(p);
+  const kept = pieces.filter((p) => !marker(p) && (words(p).length < 6 || repeatedShare(p, data) < 0.5));
   const text = kept.join(" ").trim();
   return text.length >= 40 ? text : (pieces[0] ?? scenario).trim();
 }

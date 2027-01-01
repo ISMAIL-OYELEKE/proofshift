@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FOLLOWUP_FAIL_CAP, capRating, cappedScore, obviouslyEmpty, ratingCeiling, skillLevelsFromTasks } from "../src/lib/followup.ts";
 import { countedAttempt, describeSignals, revisionGrowth } from "../src/lib/growth.ts";
-import { cleanMaterial, matchToPlan, stripRepeated, isFillTitle, isNoteRevision, repeatedShare, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, shortWeekPlan, cvEntryText, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
+import { cleanMaterial, matchToPlan, stripRepeated, isFillTitle, isNoteRevision, repeatedShare, givesAnswerAway, reusedMaterial, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, shortWeekPlan, cvEntryText, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
 import { rankCandidates } from "../src/lib/ranking.ts";
 import { safeNext } from "../src/lib/next-path.ts";
 import { filterHitMessage, findFilterHit } from "../src/lib/host-filter.ts";
@@ -289,4 +289,28 @@ test("the CV entry says the job was simulated and carries the proof link", () =>
   assert.equal(lines.length, 5);
   // Proofs from before the CV entry existed still tidy cleanly.
   assert.deepEqual(tidyFinalReview({ rating: "Solid", summary: "", strengths: [], growthAreas: [], skillLevels: [], reference: "", nextSteps: [] }).cvBullets, []);
+});
+
+test("material shown before, or that lists its own faults, is written again", () => {
+  const rows = ["2026-12-25,T12345,1500,Mobile Money,C123", "2026-12-25,T12346,2000,Bank Transfer,C124", "2026-12-26,T12347,500,Mobile Money,C125", "2026-12-26,T12348,3000,Bank Transfer,C126", "2026-12-27,T12349,2500,Mobile Money,C127", "2026-12-27,T12350,1000,Bank Transfer,C128", "2026-12-28,T12351,3500,Mobile Money,C129", "2026-12-28,T12352,4000,Bank Transfer,C130", "2026-12-29,T12353,1500,Mobile Money,C131", "2026-12-29,T12354,2000,Bank Transfer,C132"];
+  const first = ["Date,Transaction_ID,Amount,Payment_Method,Customer_ID", ...rows].join("\n");
+  const changed = first.replace("T12346,2000", "T12345,-2000").replace("T12354,2000", "T12354,-2000");
+  const fresh = ["Date,Ticket,Channel,Minutes_To_Reply,Agent", "2026-12-28,K-4410,Chat,4,Bisi", "2026-12-28,K-4411,Email,95,Tunde", "2026-12-29,K-4412,Chat,6,Bisi", "2026-12-29,K-4413,Phone,2,Ngozi", "2026-12-30,K-4414,Email,240,Tunde", "2026-12-30,K-4415,Chat,5,Ngozi", "2026-12-31,K-4416,Email,180,Tunde", "2026-12-31,K-4417,Chat,3,Bisi", "2026-12-31,K-4418,Phone,1,Ngozi"].join("\n");
+  assert.equal(reusedMaterial(changed, [first]), true);
+  assert.equal(reusedMaterial(fresh, [first]), false);
+  assert.equal(thinMaterial(changed, "", "fix", [first]), true);
+  assert.equal(thinMaterial(fresh, "", "analyse", [first]), false);
+  const honest = "The A/B test ran for two weeks with 1,000 customers in each group. Average transaction value rose 10% for customers using the new feature, which is statistically significant.";
+  assert.equal(givesAnswerAway(honest, "review"), false);
+  assert.equal(givesAnswerAway(`${honest} However, the draft did not provide any information on the confidence level.`, "review"), true);
+  assert.equal(givesAnswerAway(`${honest} In summary, there are several areas for improvement.`, "test"), true);
+  assert.equal(givesAnswerAway("Bug report: the report does not load for customers on mobile.", "fix"), false);
+});
+
+test("a list emptied from the task text does not leave its numbers behind", () => {
+  const data = "Requestor,Request,Deadline\nAdeola Adeyinka,Report on customer feedback for a new feature,Tomorrow\nKayode Adeyemi,Help with a complex SQL query,End of the week\nChioma Nwosu,Update on the weekly report,End of the day\nCustomer Support Team,Fix a bug in the payment system,Immediate";
+  const scenario = "You have received four requests from different teammates, each with a different deadline. Here are the requests: 1. Adeola Adeyinka needs a report on customer feedback for a new feature by tomorrow. 2. Kayode Adeyemi needs help with a complex SQL query by the end of the week. 3. Chioma Nwosu needs an update on the weekly report by the end of the day. 4. Customer Support Team needs you to fix a bug in the payment system, immediate.";
+  const out = stripRepeated(scenario, data);
+  assert.doesNotMatch(out, /\b[1-4]\.\s*(?:[1-4]\.|$)/);
+  assert.match(out, /four requests/);
 });

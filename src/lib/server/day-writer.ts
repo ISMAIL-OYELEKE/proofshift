@@ -3,7 +3,7 @@ import { generateText, Output } from "ai";
 import { TEST_MODE, model } from "./ai";
 import { listJobDays, saveJobDay, type JobRow } from "./data";
 import { dayFocus, dayPlanInstructions, materialInstructions, materialNeeds } from "./prompts";
-import { ACTIVITY_MEANING, DayPlanSchema, MaterialSchema, cleanMaterial, isFillTitle, matchToPlan, stripRepeated, thinMaterial, tidyDayPlan, type DayPlan, type Role, type Seniority } from "@/lib/schemas";
+import { ACTIVITY_MEANING, DayPlanSchema, MaterialSchema, cleanMaterial, givesAnswerAway, isFillTitle, matchToPlan, reusedMaterial, stripRepeated, thinMaterial, tidyDayPlan, type DayPlan, type Role, type Seniority } from "@/lib/schemas";
 import { dropRepeats } from "@/lib/task-data";
 
 // Earlier tasks' material goes back to the model, so a later day that builds on
@@ -18,8 +18,9 @@ const MATERIAL_CHECK = `Before you answer, check every task against this list:
 2. If the task says something is wrong or slow, the fault is really there in the material and can be found.
 3. It can be done alone from the material: no installing software, no repository to clone, no company system, no teammate to talk to or "collaborate with".
 4. Tables and code use real line breaks, one row or statement per line.
-6. Its data does not contain the answer: no finished deliverable, proposed solution or model answer.
-5. Its data adds facts that are not in the scenario: real names, order or ticket numbers, dates, times, amounts, the full message or record. Never copy the scenario's sentences into the data, and never call people "Customer A" or "Customer B": give them names and details. For work on customer, order or ticket cases, the data is a table or log of those cases with 5 or more rows.`;
+5. Its data does not contain the answer: no finished deliverable, proposed solution or model answer. Work to be reviewed or checked never points out its own faults.
+6. Its data adds facts that are not in the scenario: real names, order or ticket numbers, dates, times, amounts, the full message or record. Never copy the scenario's sentences into the data, and never call people "Customer A" or "Customer B": give them names and details. For work on customer, order or ticket cases, the data is a table or log of those cases with 5 or more rows.
+7. Its data is not a table, draft or code that an earlier task this week, or another task today, already showed, with or without small changes.`;
 const indent = (text: string) => text.split("\n").map((l) => `      ${l}`).join("\n");
 
 /** A day that already happened, as the model needs to see it. A score is given only for one person's own week. */
@@ -66,6 +67,9 @@ export async function writeDay({ role, seniority, day: next, totalDays, earlier 
     const task = plan.tasks[i];
     const kind = planned?.[i]?.kind;
     const first = task.data.trim();
+    const others = plan.tasks.filter((_, j) => j !== i).map((t) => t.data);
+    const wasReused = reusedMaterial(first, [...usedMaterial, ...others]);
+    const wasGivenAway = givesAnswerAway(first, kind);
     const { output } = await generateText({
       model,
       instructions: materialInstructions(role, seniority),
@@ -75,7 +79,7 @@ What they hand in: ${task.deliverable}
 A strong answer: ${task.rubric.join("; ")}
 The material must hold: ${(kind && materialNeeds(kind)) || "everything the task text refers to, written out in full, with names, dates and figures"}.
 
-First draft of the material, which was too thin (${first.length} characters):
+${wasReused ? "First draft of the material, which cannot be used because an earlier task this week already showed it. Write completely different material: other records, other names, other figures, another draft" : wasGivenAway ? "First draft of the material, which cannot be used because it points out its own faults. Write it again as the colleague would hand it in, sure that it is right, with the faults left in and never mentioned" : `First draft of the material, which was too thin (${first.length} characters)`}:
 ${first || "(none)"}
 
 Already used this week (do not reuse):
@@ -85,7 +89,9 @@ ${usedMaterial.map((d) => d.slice(0, 400)).join("\n---\n") || "nothing yet"}`,
       abortSignal: AbortSignal.timeout(budgetMs),
     });
     const data = cleanMaterial(output.data);
-    const better = data.length >= Math.max(first.length * 1.3, 120) && !usedMaterial.includes(data);
+    // Material that was thrown out for being a repeat, or for pointing out its
+    // own faults, is replaced by anything fresh; otherwise it must be fuller.
+    const better = !reusedMaterial(data, [...usedMaterial, ...others]) && !givesAnswerAway(data, kind) && data.length >= (wasReused || wasGivenAway ? 120 : Math.max(first.length * 1.3, 120));
     console.log(`material rewrite: day ${next} "${task.title}" (${kind ?? "no kind"}) ${first.length} -> ${data.length} characters, ${better ? "kept" : "dropped"}`);
     return better ? { ...task, scenario: stripRepeated(task.scenario, data), data } : null;
   };
