@@ -3,7 +3,7 @@ import { generateText, Output } from "ai";
 import { TEST_MODE, model } from "./ai";
 import { listJobDays, saveJobDay, type JobRow } from "./data";
 import { dayFocus, dayPlanInstructions, materialInstructions, materialNeeds } from "./prompts";
-import { ACTIVITY_MEANING, DayPlanSchema, MaterialSchema, cleanMaterial, givesAnswerAway, isFillTitle, matchToPlan, reusedMaterial, stripRepeated, thinMaterial, tidyDayPlan, type DayPlan, type Role, type Seniority } from "@/lib/schemas";
+import { ACTIVITY_MEANING, DayPlanSchema, MaterialSchema, cleanMaterial, givesAnswerAway, isFillTitle, matchToPlan, recentDates, reusedMaterial, stripRepeated, thinMaterial, tidyDayPlan, type DayPlan, type Role, type Seniority } from "@/lib/schemas";
 import { dropRepeats } from "@/lib/task-data";
 
 // Earlier tasks' material goes back to the model, so a later day that builds on
@@ -88,7 +88,7 @@ ${usedMaterial.map((d) => d.slice(0, 400)).join("\n---\n") || "nothing yet"}`,
       maxOutputTokens: 1800,
       abortSignal: AbortSignal.timeout(budgetMs),
     });
-    const data = cleanMaterial(output.data);
+    const data = recentDates([cleanMaterial(output.data)])[0];
     // Material that was thrown out for being a repeat, or for pointing out its
     // own faults, is replaced by anything fresh; otherwise it must be fuller.
     const better = !reusedMaterial(data, [...usedMaterial, ...others]) && !givesAnswerAway(data, kind) && data.length >= (wasReused || wasGivenAway ? 120 : Math.max(first.length * 1.3, 120));

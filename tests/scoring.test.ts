@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FOLLOWUP_FAIL_CAP, capRating, cappedScore, obviouslyEmpty, ratingCeiling, skillLevelsFromTasks } from "../src/lib/followup.ts";
 import { countedAttempt, describeSignals, revisionGrowth } from "../src/lib/growth.ts";
-import { cleanMaterial, matchToPlan, stripRepeated, isFillTitle, isNoteRevision, repeatedShare, givesAnswerAway, reusedMaterial, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, shortWeekPlan, cvEntryText, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
+import { cleanMaterial, matchToPlan, stripRepeated, isFillTitle, isNoteRevision, repeatedShare, recentDates, givesAnswerAway, reusedMaterial, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, shortWeekPlan, cvEntryText, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
 import { rankCandidates } from "../src/lib/ranking.ts";
 import { safeNext } from "../src/lib/next-path.ts";
 import { filterHitMessage, findFilterHit } from "../src/lib/host-filter.ts";
@@ -313,4 +313,24 @@ test("a list emptied from the task text does not leave its numbers behind", () =
   const out = stripRepeated(scenario, data);
   assert.doesNotMatch(out, /\b[1-4]\.\s*(?:[1-4]\.|$)/);
   assert.match(out, /four requests/);
+});
+
+test("dates from past years are moved up to now, all by the same amount", () => {
+  const today = new Date("2027-01-01T08:00:00Z");
+  const [table, text] = recentDates(["Date,Customer,Amount\n2023-12-01,Bola Ade,2000\n2023-12-07,Tunde Obi,2023", "Merchant report for December 2023, from December 1, 2023 to 31 Dec 2023."], today);
+  assert.equal(table, "Date,Customer,Amount\n2026-12-01,Bola Ade,2000\n2026-12-07,Tunde Obi,2023");
+  assert.equal(text, "Merchant report for December 2026, from December 1, 2026 to 31 Dec 2026.");
+  const fresh = ["2026-12-28,K-4410,Chat", "Due 5 January 2027"];
+  assert.deepEqual(recentDates(fresh, today), fresh);
+  assert.deepEqual(recentDates(["No dates here, amount 2024"], today), ["No dates here, amount 2024"]);
+});
+
+test("a note that tells the person the draft has faults is removed, and Mr. does not end a sentence", () => {
+  const draft = "Key Findings:\n- Merchant M1 had the highest transaction count.\n\n(Note: The data analysis section contains incorrect information and the key findings section has errors.)";
+  assert.doesNotMatch(cleanMaterial(draft), /Note:/);
+  assert.match(cleanMaterial("Bug report\nNote: the error appears only on mobile."), /Note: the error/);
+  const data = "Name: Mr. Olufemi Adeyemi\nEmail: olufemi.adeyemi@example.com\nPhone: +234 803 123 4567\nTask,Status,Deadline\nDesign Mockups,Completed,2026-12-15";
+  const out = stripRepeated("Adeola has asked you to help update the plan for the launch. The plan must go to the customer, Mr. Olufemi Adeyemi, who is waiting for it.", data);
+  assert.doesNotMatch(out, /Mr\.$/);
+  assert.match(out, /Mr\. Olufemi Adeyemi, who is waiting/);
 });

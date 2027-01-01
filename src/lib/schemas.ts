@@ -318,7 +318,34 @@ export function cleanMaterial(data: string) {
   let d = data.replace(/(\\r)?\\n/g, "\n").replace(/\\t/g, "\t").trim();
   const wrapped = d.match(/^(?:csv|data|csv data)\s*:\s*['"`]([\s\S]*)['"`]$/i);
   if (wrapped) d = wrapped[1].trim();
+  // A closing note that tells the person the piece has faults ("Note: the key
+  // findings section has errors") gives the task away, so the line goes.
+  d = d.split("\n").filter((l) => !HINT_NOTE.test(l.trim())).join("\n").trim();
   return d;
+}
+const HINT_NOTE = /^\(?\s*(?:note|hint|nb)\b\s*[:\-][^\n]*\b(?:(?:contains?|has|have|includes?|there (?:is|are))\b[^\n]*\b(?:incorrect|errors?|mistakes?|flaws?|faults?|bugs?|inaccurac\w+|wrong)|intentional\w*|deliberate\w*|planted)\b[^\n]*$/i;
+
+const MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec";
+const ISO_DATE = /\b(20\d\d)-(\d\d)-(\d\d)\b/g;
+const WORD_DATE = new RegExp(`\\b((?:\\d{1,2}(?:st|nd|rd|th)?\\s+)?(?:${MONTHS})\\.?(?:\\s+\\d{1,2}(?:st|nd|rd|th)?)?,?\\s+)(20\\d\\d)\\b`, "g");
+/**
+ * Moves dates from past years up to now. The model sometimes dates a whole
+ * table two or three years back; every date in the texts moves by the same
+ * number of years, so the newest one lands within the last twelve months and
+ * the gaps between dates stay as they were.
+ */
+export function recentDates<T extends string[]>(texts: T, today = new Date()): T {
+  const found: number[] = [];
+  for (const t of texts) {
+    for (const m of t.matchAll(ISO_DATE)) found.push(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    for (const m of t.matchAll(WORD_DATE)) found.push(Date.UTC(+m[2], 11, 31));
+  }
+  if (found.length === 0) return texts;
+  const newest = new Date(Math.max(...found));
+  let shift = today.getUTCFullYear() - newest.getUTCFullYear();
+  if (shift > 0 && Date.UTC(newest.getUTCFullYear() + shift, newest.getUTCMonth(), newest.getUTCDate()) > today.getTime() + 31 * 86_400_000) shift -= 1;
+  if (shift <= 0) return texts;
+  return texts.map((t) => t.replace(ISO_DATE, (_, y, mo, d) => `${+y + shift}-${mo}-${d}`).replace(WORD_DATE, (_, lead, y) => `${lead}${+y + shift}`)) as T;
 }
 
 const words = (text: string) => text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
@@ -390,7 +417,7 @@ export function thinMaterial(data: string, scenario = "", kind?: string, earlier
  */
 export function stripRepeated(scenario: string, data: string) {
   if (words(data).length < RUN) return scenario.trim();
-  const pieces = scenario.split(/\n+|(?<=[.!?])\s+(?=[A-Z'"\-\d])/).map((p) => p.trim()).filter(Boolean);
+  const pieces = scenario.split(/\n+|(?<![\s(](?:Mr|Mrs|Ms|Dr|Prof|No|vs|etc|e\.g|i\.e)\.)(?<=[.!?])\s+(?=[A-Z'"\-\d])/).map((p) => p.trim()).filter(Boolean);
   // Only pieces long enough to be a real repeat are judged; short lead-ins stay.
   // A list whose items went leaves its numbers behind ("1. 2. 3."): those go too.
   const marker = (p: string) => /^(?:\(?\d{1,2}[.)]|[-•*])$/.test(p);
@@ -432,13 +459,16 @@ export function isNoteRevision(firstAnswer: string, revision: string, hasFiles: 
   return !hasFiles && first >= 400 && next < first * 0.4;
 }
 
-export function tidyDayPlan(p: DayPlan): DayPlan {
+export function tidyDayPlan(p: DayPlan, today = new Date()): DayPlan {
+  // One shift for the whole day, so tasks that share dates stay in step.
+  const flat = recentDates(upTo(p.tasks, 3).flatMap((t) => [t.scenario, cleanMaterial(t.data), t.deliverable]), today);
   return {
     ...p,
-    tasks: upTo(p.tasks, 3).map((t) => ({
+    tasks: upTo(p.tasks, 3).map((t, i) => ({
       ...t,
-      scenario: stripRepeated(t.scenario, cleanMaterial(t.data)),
-      data: cleanMaterial(t.data),
+      scenario: stripRepeated(flat[i * 3], flat[i * 3 + 1]),
+      data: flat[i * 3 + 1],
+      deliverable: flat[i * 3 + 2],
       skills: upTo(t.skills, 3),
       rubric: upTo(t.rubric, 4),
       estimatedMinutes: clamp(t.estimatedMinutes, 10, 90),
