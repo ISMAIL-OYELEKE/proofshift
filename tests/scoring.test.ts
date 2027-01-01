@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FOLLOWUP_FAIL_CAP, capRating, cappedScore, obviouslyEmpty, ratingCeiling, skillLevelsFromTasks } from "../src/lib/followup.ts";
 import { countedAttempt, describeSignals, revisionGrowth } from "../src/lib/growth.ts";
-import { cleanMaterial, matchToPlan, stripRepeated, isFillTitle, isNoteRevision, repeatedShare, recentDates, givesAnswerAway, reusedMaterial, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, shortWeekPlan, cvEntryText, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
+import { cleanMaterial, matchToPlan, stripRepeated, isFillTitle, isNoteRevision, repeatedShare, recentDates, cutSelfCritique, givesAnswerAway, reusedMaterial, thinMaterial, tidyDayPlan, tidyFinalReview, tidyReview, tidyWeekPlan, shortWeekPlan, cvEntryText, verdictFor, type WeekPlan } from "../src/lib/schemas.ts";
 import { rankCandidates } from "../src/lib/ranking.ts";
 import { safeNext } from "../src/lib/next-path.ts";
 import { filterHitMessage, findFilterHit } from "../src/lib/host-filter.ts";
@@ -333,4 +333,14 @@ test("a note that tells the person the draft has faults is removed, and Mr. does
   const out = stripRepeated("Adeola has asked you to help update the plan for the launch. The plan must go to the customer, Mr. Olufemi Adeyemi, who is waiting for it.", data);
   assert.doesNotMatch(out, /Mr\.$/);
   assert.match(out, /Mr\. Olufemi Adeyemi, who is waiting/);
+});
+
+test("a draft that ends by listing its own faults loses that list", () => {
+  const body = "Dashboard Draft:\n\n1. Total Transactions: A bar chart illustrating the number of transactions processed each day, with labels for the counts.\n\n2. Average Transaction Value: A line chart depicting the average transaction value over the week, with data points joined by a smooth line.\n\n3. New Merchants: A pie chart representing the proportion of new merchants who signed up during the week.";
+  const draft = `${body}\n\nHowever, upon review, the following issues were identified:\n\n- The bar chart has overlapping labels.\n- The line chart lacks a y-axis label.`;
+  assert.equal(givesAnswerAway(draft, "review"), true);
+  assert.equal(cutSelfCritique(draft, "review"), body);
+  assert.equal(cutSelfCritique(draft, "analyse"), draft);
+  assert.equal(cutSelfCritique(body, "review"), body);
+  assert.doesNotMatch(cleanMaterial("Date,Merchant ID,Transactions\n2026-12-22,M123,50\n2026-12-23,M123,45\n\nNote: The data shows a consistent drop in transactions for Merchant M123 over the past 10 days."), /Note/);
 });

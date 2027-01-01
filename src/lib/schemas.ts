@@ -323,7 +323,7 @@ export function cleanMaterial(data: string) {
   d = d.split("\n").filter((l) => !HINT_NOTE.test(l.trim())).join("\n").trim();
   return d;
 }
-const HINT_NOTE = /^\(?\s*(?:note|hint|nb)\b\s*[:\-][^\n]*\b(?:(?:contains?|has|have|includes?|there (?:is|are))\b[^\n]*\b(?:incorrect|errors?|mistakes?|flaws?|faults?|bugs?|inaccurac\w+|wrong)|intentional\w*|deliberate\w*|planted)\b[^\n]*$/i;
+const HINT_NOTE = /^\(?\s*(?:note|hint|nb)\b\s*[:\-][^\n]*\b(?:(?:contains?|has|have|includes?|there (?:is|are))\b[^\n]*\b(?:incorrect|errors?|mistakes?|flaws?|faults?|bugs?|inaccurac\w+|wrong)|intentional\w*|deliberate\w*|planted|(?:the )?(?:data|table|figures?|numbers?|records?|log) (?:shows?|reveals?|indicates?)|notice (?:the|that|how)|look for)\b[^\n]*$/i;
 
 const MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec";
 const ISO_DATE = /\b(20\d\d)-(\d\d)-(\d\d)\b/g;
@@ -379,11 +379,26 @@ export const reusedMaterial = (data: string, earlier: string[]) => earlier.some(
 
 // Work on these needs records or a piece nobody has seen yet; other tasks may build on earlier material.
 const FRESH_KINDS = new Set(["analyse", "review", "test", "fix", "improve", "prioritise"]);
-const SELF_CRITIQUE = /\b(?:the|this) (?:draft|analysis|study|write-up|summary) (?:did not|didn't|lacks|lacked|failed to|does not (?:provide|address|discuss|mention|account for|consider))\b|\bareas? for improvement\b|\bthe (?:test|study|analysis) did not (?:account for|consider|address)\b/i;
+const SELF_CRITIQUE = /\b(?:the|this) (?:draft|analysis|study|write-up|summary) (?:did not|didn't|lacks|lacked|failed to|does not (?:provide|address|discuss|mention|account for|consider))\b|\bareas? for improvement\b|\bthe (?:test|study|analysis) did not (?:account for|consider|address)\b|\b(?:issues?|problems?|errors?|mistakes?|weaknesses) (?:were|was|are|have been) (?:identified|found|noted|spotted)\b|\bupon (?:closer )?review\b/i;
 /**
  * True when work the person is asked to check points out its own faults
  * ("however, the draft did not provide a p-value"), which hands them the answer.
  */
+const CRITIQUE_HEADING = /^(?:however|but|note|nb|upon (?:closer )?review|on review|issues?|problems?|errors?|mistakes?|weaknesses|known issues|areas? for improvement|in summary|overall)\b[^\n]*\b(?:issues?|problems?|errors?|mistakes?|weaknesses|improvements?|shortcomings)\b[^\n]*$/i;
+/**
+ * Cuts the part of a piece of work where it starts listing its own faults
+ * ("However, upon review, the following issues were identified:" and the list
+ * under it). Used when writing the piece again did not get rid of it. The
+ * piece is left alone if the cut would take more than half of it.
+ */
+export function cutSelfCritique(data: string, kind?: string) {
+  if (kind !== "review" && kind !== "test") return data;
+  const lines = data.split("\n");
+  const at = lines.findIndex((l) => CRITIQUE_HEADING.test(l.trim()));
+  if (at < 1) return data;
+  const kept = lines.slice(0, at).join("\n").trim();
+  return kept.length >= data.trim().length * 0.5 && kept.length >= 200 ? kept : data;
+}
 export const givesAnswerAway = (data: string, kind?: string) => (kind === "review" || kind === "test") && SELF_CRITIQUE.test(data);
 
 /**

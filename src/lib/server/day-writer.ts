@@ -3,7 +3,7 @@ import { generateText, Output } from "ai";
 import { TEST_MODE, model } from "./ai";
 import { listJobDays, saveJobDay, type JobRow } from "./data";
 import { dayFocus, dayPlanInstructions, materialInstructions, materialNeeds } from "./prompts";
-import { ACTIVITY_MEANING, DayPlanSchema, MaterialSchema, cleanMaterial, givesAnswerAway, isFillTitle, matchToPlan, recentDates, reusedMaterial, stripRepeated, thinMaterial, tidyDayPlan, type DayPlan, type Role, type Seniority } from "@/lib/schemas";
+import { ACTIVITY_MEANING, DayPlanSchema, MaterialSchema, cleanMaterial, cutSelfCritique, givesAnswerAway, isFillTitle, matchToPlan, recentDates, reusedMaterial, stripRepeated, thinMaterial, tidyDayPlan, type DayPlan, type Role, type Seniority } from "@/lib/schemas";
 import { dropRepeats } from "@/lib/task-data";
 
 // Earlier tasks' material goes back to the model, so a later day that builds on
@@ -108,6 +108,8 @@ ${usedMaterial.map((d) => d.slice(0, 400)).join("\n---\n") || "nothing yet"}`,
       else if (r.status === "rejected") console.error("material rewrite failed", r.reason);
     });
   }
+  // Last resort for work to be reviewed that still lists its own faults.
+  plan.tasks = plan.tasks.map((t, i) => ({ ...t, data: cutSelfCritique(t.data, planned?.[i]?.kind) }));
   return plan;
 }
 
