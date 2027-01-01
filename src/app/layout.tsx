@@ -11,7 +11,7 @@ const display = Bricolage_Grotesque({ variable: "--font-display", subsets: ["lat
 const themeScript = `try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}`;
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.SITE_URL ?? "https://preview-egyd--proofshift.amplify.app"),
+  metadataBase: new URL(process.env.SITE_URL ?? "https://proofshift.amplify.app"),
   openGraph: { siteName: "ProofShift", type: "website" },
   twitter: { card: "summary_large_image" },
   title: { default: "ProofShift: work the job before you get it", template: "%s · ProofShift" },

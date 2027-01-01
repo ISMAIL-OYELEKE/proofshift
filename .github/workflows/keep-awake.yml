@@ -1,0 +1,20 @@
+name: Keep the site awake
+
+# The free Amplify backend pauses after 7 days with no use.
+# One visit a day to a page that reads the database keeps it running.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open the home page
+        run: curl --silent --show-error --fail --retry 3 --retry-delay 20 --max-time 60 --output /dev/null --write-out "home %{http_code}\n" https://proofshift.amplify.app/
+      - name: Open a page that reads the database
+        run: curl --silent --show-error --retry 3 --retry-delay 20 --max-time 60 --output /dev/null --write-out "database page %{http_code}\n" https://proofshift.amplify.app/j/keep-awake

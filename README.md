@@ -6,7 +6,7 @@ ProofShift turns any job ad into a realistic, AI-simulated first week at that co
 
 Built for the AWS **Amplify Your Ideas** hackathon · category: `#social-good`
 
-**Live app:** https://preview-egyd--proofshift.amplify.app
+**Live app:** https://proofshift.amplify.app
 
 ## The problem
 
@@ -57,7 +57,7 @@ Growth is measured on revisions: the same task before and after the manager's fe
 
 - Amplify server functions have a 60-second limit, so the week is planned once and written one day at a time, and manager chat replies are streamed.
 - Amplify's managed firewall rejects request bodies that contain a parent-folder path (`../`), which is common in code hand-ins and cannot be tuned on the free plan. The app checks for it in the browser and tells the candidate which line to change, or to attach a screenshot or PDF of the code.
-- A free backend pauses after 7 idle days, so a small uptime ping keeps it awake during judging.
+- A free backend pauses after 7 idle days, so a scheduled GitHub Actions job (`.github/workflows/keep-awake.yml`) opens the site once a day, including a page that reads the database.
 
 ```
 migrations/                 SQL schema and row level security
